@@ -19,7 +19,8 @@
     "build": "npm run build --workspace=frontend",
     "start": "npm run start --workspace=backend",
     "lint": "npm run lint --workspaces --if-present",
-    "seed:admin": "npm run seed:admin --workspace=backend"
+    "seed:admin": "npm run seed:admin --workspace=backend",
+    "seed:demo": "npm run seed:demo --workspace=backend"
   },
   "devDependencies": {
     "concurrently": "^9.1.2"

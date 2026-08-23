@@ -30,9 +30,36 @@ cp Frontend/.env.example Frontend/.env
 # 3. Create the first admin account
 ADMIN_EMAIL=you@example.com ADMIN_PASSWORD=choose-a-strong-one npm run seed:admin
 
-# 4. Run both servers
+# 4. (optional) Seed demo accounts and data to click through
+npm run seed:demo
+
+# 5. Run both servers
 npm run dev
 ```
+
+### Demo data
+
+`npm run seed:demo` creates a self-contained dataset — accounts across all four
+roles, job postings, applications, notifications, attendance, payments, reviews,
+complaints and certificate requests — so every screen has something to show.
+
+All demo accounts use the password **`Demo@12345`**:
+
+| Role     | Email                               | Name                |
+| -------- | ----------------------------------- | ------------------- |
+| admin    | `admin@demo.nurseconnect.test`      | Platform Admin      |
+| hospital | `stmary@demo.nurseconnect.test`     | St. Mary Hospital   |
+| hospital | `cityclinic@demo.nurseconnect.test` | City Care Clinic    |
+| user     | `rahul@demo.nurseconnect.test`      | Rahul Menon         |
+| nurse    | `asha@demo.nurseconnect.test`       | Asha Nair           |
+| nurse    | `brian@demo.nurseconnect.test`      | Brian Thomas        |
+| nurse    | `chitra@demo.nurseconnect.test`     | Chitra Pillai       |
+| nurse    | `daniel@demo.nurseconnect.test`     | Daniel Varghese     |
+
+The script is idempotent: it removes anything it previously created before
+seeding again, so it can be re-run freely without touching real records. Pass
+`--clean` to remove the dataset and stop. It refuses to run when
+`NODE_ENV=production`, since these credentials are public.
 
 ### Root scripts
 
