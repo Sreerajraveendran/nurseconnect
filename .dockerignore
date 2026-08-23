@@ -1,0 +1,32 @@
+# Build context is the repo root (the npm workspace root), so this file governs
+# every image build. Keeping it tight matters: node_modules alone is ~500MB and
+# would otherwise be shipped to the daemon on every build.
+
+**/node_modules
+**/dist
+**/build
+
+# Secrets - images take configuration at runtime, never baked in.
+**/.env
+**/.env.*
+!**/.env.example
+
+# Runtime data
+Backend/uploads/*
+!Backend/uploads/.gitkeep
+
+.git
+.gitignore
+**/*.log
+logs
+coverage
+.vscode
+.idea
+.DS_Store
+Thumbs.db
+
+Dockerfile
+**/Dockerfile
+docker-compose*.yml
+.dockerignore
+README.md

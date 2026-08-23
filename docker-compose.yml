@@ -1,0 +1,88 @@
+# Full local stack: MongoDB + API + built SPA.
+#
+#   docker compose up --build          start everything
+#   docker compose exec api npm run seed:demo    load demo data
+#   docker compose down                stop (volumes survive)
+#   docker compose down -v             stop and delete the database
+#
+# Configuration comes from .env at the repo root - copy .env.docker.example.
+
+name: nurseconnect
+
+services:
+  mongo:
+    image: mongo:8
+    restart: unless-stopped
+    # Not published by default: nothing outside the compose network needs it.
+    # Uncomment to inspect with a local client.
+    # ports:
+    #   - "27017:27017"
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  api:
+    build:
+      context: .
+      dockerfile: Backend/Dockerfile
+    restart: unless-stopped
+    # The server drains in-flight requests on SIGTERM; give it room to finish.
+    stop_grace_period: 20s
+    # Reaps zombies so PID 1 stays well-behaved.
+    init: true
+    depends_on:
+      mongo:
+        # Wait for a database that answers, not merely a started container.
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: 5000
+      MONGODB_URI: mongodb://mongo:27017/portal
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required - see .env.docker.example}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-7d}
+      # Must list the origin the browser loads the SPA from.
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173}
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:?STRIPE_SECRET_KEY is required}
+      STRIPE_ONBOARDING_RETURN_URL: ${STRIPE_ONBOARDING_RETURN_URL:-http://localhost:5173/nursepay}
+      STRIPE_ONBOARDING_REFRESH_URL: ${STRIPE_ONBOARDING_REFRESH_URL:-http://localhost:5173/nursepay}
+      AGREEMENT_FEE_PAISE: ${AGREEMENT_FEE_PAISE:-50000}
+      EMAIL_USER: ${EMAIL_USER:?EMAIL_USER is required}
+      EMAIL_PASS: ${EMAIL_PASS:?EMAIL_PASS is required}
+      NUMVERIFY_ACCESS_KEY: ${NUMVERIFY_ACCESS_KEY:-}
+      MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-5}
+      OTP_TTL_MINUTES: ${OTP_TTL_MINUTES:-10}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      # Consumed only by the seed scripts.
+      ADMIN_NAME: ${ADMIN_NAME:-Administrator}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+    ports:
+      - "${API_PORT:-5000}:5000"
+    volumes:
+      # Uploaded files must outlive the container.
+      - uploads:/app/Backend/uploads
+
+  web:
+    build:
+      context: .
+      dockerfile: Frontend/Dockerfile
+      args:
+        # Baked into the bundle at build time, so this is the URL the BROWSER
+        # uses - localhost with the API's published port, not "http://api:5000".
+        # Changing it requires a rebuild, not a restart.
+        VITE_BASE_URL: ${VITE_BASE_URL:-http://localhost:5000}
+        VITE_STRIPE_PUBLISHABLE_KEY: ${VITE_STRIPE_PUBLISHABLE_KEY:-}
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      - "${WEB_PORT:-5173}:8080"
+
+volumes:
+  mongo-data:
+  uploads:

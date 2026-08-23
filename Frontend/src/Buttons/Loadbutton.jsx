@@ -1,5 +1,7 @@
 import React from 'react';
-import './Loadbutton.css'; // import the CSS
+// Filename is LoadButton.css - the case matters on Linux, where the previous
+// './Loadbutton.css' failed to resolve even though Windows accepted it.
+import './LoadButton.css';
 
 const Loadbutton = ({ onClick }) => {
     return (

@@ -73,6 +73,54 @@ seeding again, so it can be re-run freely without touching real records. Pass
 | `npm run seed:admin`  | Creates or promotes the admin account               |
 | `npm run lint`        | Lints every workspace that defines a lint script    |
 
+## Running with Docker
+
+The stack runs as three containers — MongoDB, the API, and the built SPA behind
+nginx. No local Node or MongoDB install is needed.
+
+```bash
+cp .env.docker.example .env      # then fill in JWT_SECRET, Stripe and email values
+docker compose up --build
+
+# load the demo dataset (see the note on NODE_ENV below)
+docker compose exec -e NODE_ENV=development api npm run seed:demo
+```
+
+The SPA is served at `http://localhost:5173` and the API at
+`http://localhost:5000`.
+
+| Command                                | What it does                            |
+| -------------------------------------- | --------------------------------------- |
+| `docker compose up --build`            | Build and start everything              |
+| `docker compose logs -f api`           | Follow API logs                         |
+| `docker compose exec api sh`           | Shell into the API container            |
+| `docker compose down`                  | Stop; database and uploads survive      |
+| `docker compose down -v`               | Stop and **delete** all data            |
+
+### Things worth knowing
+
+**The containerised database is separate from your local one.** Compose runs its
+own MongoDB against a named volume, so it starts empty and shares nothing with a
+MongoDB installed on the host. Seed it separately.
+
+**`VITE_BASE_URL` is baked in at build time.** Vite inlines `VITE_*` variables
+into the bundle, so the API URL is fixed when the web image is built — changing
+it needs `docker compose up --build`, not a restart. It also has to be an address
+the *browser* can reach, which is why it is `http://localhost:5000` and not
+`http://api:5000`: the compose service name means nothing outside the network.
+
+**Ports, CORS and the API URL move together.** Changing `WEB_PORT` means updating
+`CORS_ORIGINS` to match, or the API will reject every call from the SPA.
+
+**The demo seeder refuses to run in production.** The containers set
+`NODE_ENV=production`, so seeding needs the explicit
+`-e NODE_ENV=development` override shown above. That friction is deliberate — the
+demo credentials are published in this README.
+
+Both images run as non-root (`node` and `nginx`), take all configuration at
+runtime, and define health checks. `docker compose ps` reports actual health, and
+the API drains in-flight requests on SIGTERM rather than being killed outright.
+
 ## Configuration
 
 All backend variables are declared and validated in
