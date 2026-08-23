@@ -7,12 +7,12 @@ import { ROLES } from "../../middleware/authorize.js";
 export const register = asyncHandler(async (req, res) => {
   if (!req.file) throw ApiError.badRequest("A profile image is required");
 
-  const user = await usersService.register({
+  const { user, token } = await usersService.register({
     ...req.body,
     image: publicPath(req.file.filename),
   });
 
-  res.status(201).json({ success: true, data: user });
+  res.status(201).json({ success: true, data: user, token });
 });
 
 export const login = asyncHandler(async (req, res) => {

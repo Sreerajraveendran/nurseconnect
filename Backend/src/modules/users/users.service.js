@@ -4,10 +4,18 @@ import { signAccessToken } from "../../utils/token.js";
 
 const UPDATABLE_FIELDS = ["name", "email", "number", "location", "address", "image"];
 
+/**
+ * Creates the account and signs it in, which is what the registration flow
+ * expects: the recruiter form navigates straight to the dashboard afterwards.
+ */
 export async function register(data) {
   const user = await User.create(data);
-  // Re-read through toJSON so the caller never holds the hash.
-  return user.toJSON();
+
+  return {
+    // Re-read through toJSON so the caller never holds the hash.
+    user: user.toJSON(),
+    token: signAccessToken({ id: user._id, role: user.role }),
+  };
 }
 
 /**

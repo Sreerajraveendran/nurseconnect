@@ -33,6 +33,10 @@ export const useNursedata = create(
           return { success: false, message: "Please fill all fields" };
         }
 
+        // Only a signed-out caller is signed in as the new account, so an admin
+        // creating a nurse does not lose their own session.
+        const wasSignedOut = !useAuth.getState().isSignedIn();
+
         try {
           const { data } = await api.post("/nurse/register", {
             name,
@@ -40,6 +44,11 @@ export const useNursedata = create(
             password,
             phone,
           });
+
+          if (wasSignedOut) {
+            useAuth.getState().signIn({ token: data.token, role: ROLES.NURSE });
+            set({ Nurse: data.data, isAuthenticated: true });
+          }
 
           set((state) => ({ NurseData: [...state.NurseData, data.data] }));
           return { success: true, message: "User added" };

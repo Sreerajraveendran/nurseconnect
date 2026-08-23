@@ -37,9 +37,20 @@ export const useUserdata = create(
           .forEach(([key, value]) => formData.append(key, value));
 
         try {
+          // Capture this before the request: an admin creating a hospital from
+          // the admin console must keep their own session, so only a signed-out
+          // caller (genuine self-registration) is signed in as the new account.
+          const wasSignedOut = !useAuth.getState().isSignedIn();
+
           const { data } = await api.post("/home/register", formData);
 
-          // Registration does not sign the user in; they log in explicitly.
+          if (wasSignedOut) {
+            // Self-registration signs the new account in: the recruiter form
+            // navigates straight to the (now guarded) dashboard on success.
+            useAuth.getState().signIn({ token: data.token, role: data.data.role });
+            set({ user: data.data, isAuthenticated: true });
+          }
+
           set((state) => ({ userData: [...state.userData, data.data] }));
           return { success: true, message: "user added" };
         } catch (error) {

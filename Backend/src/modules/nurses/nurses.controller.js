@@ -29,8 +29,8 @@ function collectUploadedFilenames(files) {
 }
 
 export const register = asyncHandler(async (req, res) => {
-  const nurse = await nursesService.register(req.body);
-  res.status(201).json({ success: true, data: nurse });
+  const { nurse, token } = await nursesService.register(req.body);
+  res.status(201).json({ success: true, data: nurse, token });
 });
 
 export const login = asyncHandler(async (req, res) => {

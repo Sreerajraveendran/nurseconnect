@@ -28,9 +28,14 @@ const SELF_UPDATABLE_FIELDS = [
   "experienceCertificate",
 ];
 
+/** Creates the account and signs it in, mirroring the recruiter flow. */
 export async function register(data) {
   const nurse = await Nurse.create(data);
-  return nurse.toJSON();
+
+  return {
+    nurse: nurse.toJSON(),
+    token: signAccessToken({ id: nurse._id, role: ROLES.NURSE }),
+  };
 }
 
 export async function login({ email, password }) {
