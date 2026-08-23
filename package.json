@@ -1,5 +1,27 @@
 {
-  "dependencies": {
-    "moment": "^2.30.1"
+  "name": "nurse-connect",
+  "private": true,
+  "version": "1.0.0",
+  "description": "NurseConnect job portal - monorepo root (backend API + frontend SPA)",
+  "license": "ISC",
+  "type": "module",
+  "workspaces": [
+    "Backend",
+    "Frontend"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "concurrently -n api,web -c cyan,magenta \"npm:dev:api\" \"npm:dev:web\"",
+    "dev:api": "npm run dev --workspace=backend",
+    "dev:web": "npm run dev --workspace=frontend",
+    "build": "npm run build --workspace=frontend",
+    "start": "npm run start --workspace=backend",
+    "lint": "npm run lint --workspaces --if-present",
+    "seed:admin": "npm run seed:admin --workspace=backend"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
   }
 }

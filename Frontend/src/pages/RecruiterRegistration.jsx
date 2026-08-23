@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useEmailVerification, usePhoneValidation, useUserdata } from "../Zustand/zustanditems";
+import { useEmailVerification, usePhoneValidation, useUserdata } from "../store";
 import { X, UploadCloud, Eye, EyeOff } from "lucide-react";
 import { toast, ToastContainer } from 'react-toastify';
 import Navbar from '../components/Navbar';

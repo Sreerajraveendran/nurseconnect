@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { useComplaint, useNursedata } from '../Zustand/zustanditems';
+import { useComplaint, useNursedata } from '../store';
 
 const Complaints = () => {
     const [complaintText, setComplaintText] = useState("");

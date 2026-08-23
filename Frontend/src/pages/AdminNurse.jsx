@@ -1,11 +1,11 @@
 import React, { useEffect, useRef, useState } from "react";
-import { useNursedata } from "../Zustand/zustanditems";
+import { useNursedata } from "../store";
 import { Ban } from 'lucide-react'
 import { toast } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 import Loadbutton from "../Buttons/Loadbutton";
 import VerifyButton from "../Buttons/VerifyButton";
-import { BASE_URL } from "../../config";
+import { BASE_URL } from "../config/env.js";
 const AdminNurse = () => {
     const { allNurses, fetchallnurse } = useNursedata();
     const [search, setSearch] = useState("");

@@ -1,10 +1,11 @@
+import { BASE_URL } from "../config/env.js";
 import { useState } from "react";
 import { assets } from "../assets/assets";
 import moment from "moment";
 
 const NurseReviews = ({ allreviews, nurse }) => {
     const [showModal, setShowModal] = useState(false);
-    const BASE_URL = "http://localhost:5000"
+    // BASE_URL now comes from src/config/env.js
     const nurseReviews = Array.isArray(allreviews?.total)
         ? allreviews.total.filter(rev => rev?.nurse?._id === nurse._id)
         : [];

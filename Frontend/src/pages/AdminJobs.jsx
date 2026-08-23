@@ -1,5 +1,6 @@
+import SafeHtml from "../components/SafeHtml.jsx";
 import React, { useEffect, useState } from 'react';
-import { usejobdetails } from '../Zustand/zustanditems';
+import { usejobdetails } from '../store';
 import { Pencil, Trash2, Plus, LucideEye, EyeIcon, Ban } from 'lucide-react';
 
 const AdminJobs = () => {
@@ -149,7 +150,7 @@ const AdminJobs = () => {
                             </div>
                             <div className="md:col-span-2">
                                 <h4 className="text-sm font-semibold text-gray-500">Description</h4>
-                                <p className="text-gray-800 whitespace-pre-line" dangerouslySetInnerHTML={{ __html: form.description || '' }}></p>
+                                <SafeHtml as="p" className="text-gray-800 whitespace-pre-line" html={form.description || ''} />
                             </div>
                         </div>
 

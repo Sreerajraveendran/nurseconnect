@@ -3,7 +3,7 @@ import { CheckCircle } from "lucide-react";
 import { XCircle } from "lucide-react";
 import NurseReview from "../components/NurseReview";
 import { useLocation } from "react-router-dom";
-import { useReview, useUserdata } from "../Zustand/zustanditems";
+import { useReview, useUserdata } from "../store";
 
 export const PaymentSuccess = () => {
     const location = useLocation()

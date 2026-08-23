@@ -2,7 +2,7 @@ import React, { useContext, useState, useEffect } from "react";
 import { X, Eye, EyeOff } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { appContext } from "../context/Appcontext";
-import { useUserdata } from "../Zustand/zustanditems";
+import { useUserdata } from "../store";
 import { toast, ToastContainer } from "react-toastify";
 import 'react-toastify/dist/ReactToastify.css';
 

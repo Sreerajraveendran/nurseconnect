@@ -1,13 +1,13 @@
 import React, { useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import { useAttendance, useComplaint, useNotificationStore, useUserdata } from "../Zustand/zustanditems";
+import { useAttendance, useComplaint, useNotificationStore, useUserdata } from "../store";
 import { ToastContainer, toast } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 import { CircleCheck, Eye, X } from "lucide-react";
 import { useStripe } from "@stripe/react-stripe-js";
-import { useNursePayment } from "../Zustand/zustanditems"; // Your Zustand store
+import { useNursePayment } from "../store"; // Your Zustand store
 import moment from "moment";
-import { BASE_URL } from "../../config";
+import { BASE_URL } from "../config/env.js";
 const Attendance = () => {
     const [email, setEmail] = useState("");
     const [otp, setOtp] = useState("");

@@ -3,7 +3,7 @@ import { useStripe, useElements, CardElement } from "@stripe/react-stripe-js";
 import { ToastContainer, toast } from "react-toastify";
 import { useNavigate } from "react-router-dom";
 import "react-toastify/dist/ReactToastify.css";
-import { useNursedata, useNursePayment } from "../Zustand/zustanditems";
+import { useNursedata, useNursePayment } from "../store";
 
 const NursePaymentPage = () => {
     const agreementnurse = useNursedata((state) => state.agreementnurse)

@@ -1,5 +1,5 @@
 import React from 'react'
-import { usePayment, useUserdata } from '../Zustand/zustanditems'
+import { usePayment, useUserdata } from '../store'
 import { useEffect } from 'react'
 import PayHistoryCard from '../components/PayHistoryCard'
 

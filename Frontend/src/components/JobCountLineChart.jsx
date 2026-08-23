@@ -9,7 +9,7 @@ import {
     Legend,
     ResponsiveContainer,
 } from "recharts";
-import { useApplicationCountStore } from "../Zustand/zustanditems";
+import { useApplicationCountStore } from "../store";
 
 const JobCountLineChart = () => {
     const { applicationCounts, fetchApplicationCounts, loading, error } = useApplicationCountStore()

@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import Quill from 'quill'
 import { JobCategories, JobLocations } from '../assets/assets'
-import { usejobdetails, useUserdata } from '../Zustand/zustanditems'
+import { usejobdetails, useUserdata } from '../store'
 import { ToastContainer, toast } from 'react-toastify'
 import { motion } from 'framer-motion'
 

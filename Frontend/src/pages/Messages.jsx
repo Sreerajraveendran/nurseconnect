@@ -1,9 +1,10 @@
+import { BASE_URL } from "../config/env.js";
 import React, { useState, useEffect } from 'react';
 import { assets } from '../assets/assets';
-import { useNotificationStore, useNursedata } from '../Zustand/zustanditems';
+import { useNotificationStore, useNursedata } from '../store';
 
 const Messages = () => {
-    const BASE_URL = "http://localhost:5000";
+    // BASE_URL now comes from src/config/env.js
     const [selectedMessage, setSelectedMessage] = useState(null);
 
     const notificationUpdate = useNotificationStore(state => state.notificationUpdate);

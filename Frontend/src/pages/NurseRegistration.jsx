@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useEmailVerification, useNursedata, usePhoneValidation } from '../Zustand/zustanditems';
+import { useEmailVerification, useNursedata, usePhoneValidation } from '../store';
 import { toast, ToastContainer } from 'react-toastify';
 import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';

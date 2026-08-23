@@ -42,6 +42,8 @@ import AdminComplaint from "./pages/AdminComplaints";
 import About from "./pages/About";
 import AgreementPage from "./pages/AgreementPage";
 import AgreementPayment from "./components/AgreementPayment";
+import ProtectedRoute from "./routes/ProtectedRoute";
+import { ROLES } from "./store";
 
 
 function App() {
@@ -61,36 +63,52 @@ function App() {
         <Route path="/about" element={<About />} />
         <Route path="/agreement" element={<AgreementPage />} />
         <Route path="/agreement-payment" element={<AgreementPayment />} />
-        <Route path="/dashboard" element={<DashBoard />}>
-          <Route path="managejobs" element={<Managejobs />} />
-          <Route path="Viewapplication" element={<Viewapplication />} />
-          <Route path="Add-job" element={<Addjobs />} />
-          <Route path="payment" element={<Payment />} />
-          <Route path="Attendance" element={<Attendance />} />
-          <Route path="PaymentHistory" element={<PaymentHistory />} />
-          <Route path="UserProfile" element={<UserProfile />} />
+        {/* Recruiter / hospital area */}
+        <Route element={<ProtectedRoute allow={[ROLES.HOSPITAL, ROLES.USER, ROLES.ADMIN]} />}>
+          <Route path="/dashboard" element={<DashBoard />}>
+            <Route path="managejobs" element={<Managejobs />} />
+            <Route path="Viewapplication" element={<Viewapplication />} />
+            <Route path="Add-job" element={<Addjobs />} />
+            <Route path="payment" element={<Payment />} />
+            <Route path="Attendance" element={<Attendance />} />
+            <Route path="PaymentHistory" element={<PaymentHistory />} />
+            <Route path="UserProfile" element={<UserProfile />} />
+          </Route>
+          <Route path="PaymentStripe/:id" element={<PaymentStripe />} />
         </Route>
-        <Route path="/notification" element={<Notification />}>
-          <Route path="messages" element={<Messages />} />
-          <Route path="complaints" element={<Complaints />} />
-          <Route path="certificate" element={<ApplyCertificate />} />
+
+        {/* Signed-in area shared by nurses and recruiters */}
+        <Route element={<ProtectedRoute />}>
+          <Route path="/notification" element={<Notification />}>
+            <Route path="messages" element={<Messages />} />
+            <Route path="complaints" element={<Complaints />} />
+            <Route path="certificate" element={<ApplyCertificate />} />
+          </Route>
+          <Route path="appliedJobs" element={<AppliedJobs />} />
+          <Route path="/payment-success" element={<PaymentSuccess />} />
+          <Route path="/payment-failure" element={<PaymentFailure />} />
         </Route>
-        <Route path="appliedJobs" element={<AppliedJobs />} />
-        <Route path="Nurse-Register" element={<NurseRegister />} />
-        <Route path="Admin" element={<Admin />} >
-          <Route path="nurse" element={<AdminNurse />} />
-          <Route path="users" element={<AdminUsers />} />
-          <Route path="hospitals" element={<AdminHospital />} />
-          <Route path="jobs" element={<AdminJobs />} />
-          <Route path="payments" element={<AdminPayments />} />
-          <Route path="certificate" element={<AdminCertificate />} />
-          <Route path="complaints" element={<AdminComplaint />} />
+
+        {/* Nurse-only area */}
+        <Route element={<ProtectedRoute allow={[ROLES.NURSE]} />}>
+          <Route path="Nurse-Register" element={<NurseRegister />} />
+          <Route path="NurseProfile" element={<NurseProfile />} />
+          <Route path="/nursepay" element={<NursePayment />} />
         </Route>
-        <Route path="NurseProfile" element={<NurseProfile />} />
-        <Route path="PaymentStripe/:id" element={<PaymentStripe />} />
-        <Route path="/payment-success" element={<PaymentSuccess />} />
-        <Route path="/payment-failure" element={<PaymentFailure />} />
-        <Route path="/nursepay" element={<NursePayment />} />
+
+        {/* Admin console - previously a public route with no guard at all */}
+        <Route element={<ProtectedRoute allow={[ROLES.ADMIN]} />}>
+          <Route path="Admin" element={<Admin />} >
+            <Route path="nurse" element={<AdminNurse />} />
+            <Route path="users" element={<AdminUsers />} />
+            <Route path="hospitals" element={<AdminHospital />} />
+            <Route path="jobs" element={<AdminJobs />} />
+            <Route path="payments" element={<AdminPayments />} />
+            <Route path="certificate" element={<AdminCertificate />} />
+            <Route path="complaints" element={<AdminComplaint />} />
+          </Route>
+        </Route>
+
         <Route path="/card" element={<Card />} />
         <Route path="/landing" element={<Landing />} />
       </Routes>

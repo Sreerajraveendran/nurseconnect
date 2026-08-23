@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
-import { useNursedata } from "../Zustand/zustanditems";
-import { useNursePayment } from "../Zustand/zustanditems";
+import { useNursedata } from "../store";
+import { useNursePayment } from "../store";
 import Navbar from "../components/Navbar";
 import { UserCircle, ExternalLink } from "lucide-react";
 

@@ -1,12 +1,12 @@
 import React, { useContext, useState, useEffect } from "react";
 import { assets } from "../assets/assets";
-import { useNursedata } from "../Zustand/zustanditems";
+import { useNursedata } from "../store";
 import { Link, useNavigate } from "react-router-dom";
 import { appContext } from "../context/Appcontext";
-import { useNotificationStore } from "../Zustand/zustanditems"; // already in your project
+import { useNotificationStore } from "../store"; // already in your project
 import Loading from "./Loading";
 import Popup from "./Popup";
-import { BASE_URL } from "../../config";
+import { BASE_URL } from "../config/env.js";
 const Navbar = () => {
 
   const navigate = useNavigate();

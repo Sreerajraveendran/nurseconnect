@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { BASE_URL } from "../../config";
+import { BASE_URL } from "../config/env.js";
 export default function ComplaintImages({ images }) {
     const [popupImage, setPopupImage] = useState(null);
 

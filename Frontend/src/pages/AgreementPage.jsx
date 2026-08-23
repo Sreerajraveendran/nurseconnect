@@ -1,6 +1,6 @@
 import React, { useEffect } from "react";
 import { ShieldCheck, UserCheck, CreditCard, AlertTriangle, Lock, RefreshCcw, Gavel, RulerIcon, PencilRulerIcon, LucideActivity } from "lucide-react";
-import { useNursedata } from "../Zustand/zustanditems";
+import { useNursedata } from "../store";
 import { useNavigate } from "react-router-dom";
 const Section = ({ icon: Icon, title, children }) => (
     <div className="bg-white  rounded-2xl p-6 mb-8 border border-blue-100">

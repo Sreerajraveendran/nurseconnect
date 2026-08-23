@@ -1,12 +1,14 @@
+import SafeHtml from "../components/SafeHtml.jsx";
+import { BASE_URL } from "../config/env.js";
 import React from "react";
 import { assets } from "../assets/assets";
 import { useNavigate } from "react-router-dom";
-import { useNursedata } from "../Zustand/zustanditems";
+import { useNursedata } from "../store";
 import { Briefcase, MapPin, Star } from "lucide-react"; // Optional: for better visuals
 
 const Jobcard = ({ jobs }) => {
   const navigate = useNavigate();
-  const BASE_URL = "http://localhost:5000";
+  // BASE_URL now comes from src/config/env.js
   return (
     <div className="border border-gray-200 p-6 shadow-md rounded-2xl bg-white hover:shadow-lg transition duration-300">
 
@@ -36,10 +38,11 @@ const Jobcard = ({ jobs }) => {
         </span>
       </div>
 
-      <p
+      <SafeHtml
+        as="p"
         className="text-gray-600 text-sm mb-6 leading-snug"
-        dangerouslySetInnerHTML={{ __html: jobs.description.slice(0, 150) + "..." }}
-      ></p>
+        html={jobs.description.slice(0, 150) + "..."}
+      />
 
 
       <div className="flex gap-4 text-sm">

@@ -2,7 +2,7 @@ import React, { useEffect } from 'react'
 import Navbar from '../components/Navbar'
 import { Outlet } from 'react-router-dom'
 import AppliedJobCard from '../components/AppliedJobCard'
-import { useApplicationStore, useNursedata } from '../Zustand/zustanditems'
+import { useApplicationStore, useNursedata } from '../store'
 import Loading from '../components/Loading'
 
 const AppliedJobs = () => {

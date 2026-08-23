@@ -1,5 +1,6 @@
+import { BASE_URL } from "../config/env.js";
 import React, { useEffect, useState } from 'react';
-import { useUserdata } from '../Zustand/zustanditems';
+import { useUserdata } from '../store';
 import { Ban, EyeIcon, Pencil, Trash2, } from 'lucide-react';
 import axios from "axios";
 // This will fail because fetchusers is not exported directly
@@ -87,7 +88,7 @@ const AdminUsers = () => {
                                                     src={
                                                         user.image?.startsWith("http")
                                                             ? user.image
-                                                            : `http://localhost:5000${user.image.replace(/\\/g, "/")}`
+                                                            : `${BASE_URL}${user.image.replace(/\\/g, "/")}`
                                                     }
                                                     alt={user.name}
                                                     className="w-12 h-12 rounded-full object-cover border"
@@ -148,7 +149,7 @@ const AdminUsers = () => {
                             <div className="flex-shrink-0 md:w-1/3 flex flex-col items-center text-center">
                                 {form.image ? (
                                     <img
-                                        src={`http://localhost:5000${form.image}`}
+                                        src={`${BASE_URL}${form.image}`}
                                         alt="Profile"
                                         className="w-32 h-32 rounded-full object-cover border-4 border-blue-500 shadow"
                                     />

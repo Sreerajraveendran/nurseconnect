@@ -2,7 +2,7 @@ import React, { useContext, useEffect, useState } from "react";
 import { appContext } from "../context/Appcontext";
 import { assets, JobCategories, JobLocations, ExperienceLevels } from "../assets/assets";
 import Jobcard from "./Jobcard";
-import { usejobdetails } from "../Zustand/zustanditems";
+import { usejobdetails } from "../store";
 import Loading from "./Loading";
 
 

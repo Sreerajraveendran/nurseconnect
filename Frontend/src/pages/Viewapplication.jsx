@@ -1,10 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { assets, viewApplicationsPageData } from '../assets/assets'
-import { useApplicationStore, useUserdata, useNotificationStore, usejobdetails, useConfirmation, useReview } from '../Zustand/zustanditems'
+import { useApplicationStore, useUserdata, useNotificationStore, usejobdetails, useConfirmation, useReview } from '../store'
 import moment from 'moment'
 import { Eye, EyeOff } from 'lucide-react'; // or use any icon library you prefer
 import NurseReviews from '../components/NurseReviews';
-import { BASE_URL } from '../../config';
+import { BASE_URL } from '../config/env.js';
 const Viewapplication = () => {
   const { fechallApplications, applicationData } = useApplicationStore()
   const addNotification = useNotificationStore(state => state.addNotification);

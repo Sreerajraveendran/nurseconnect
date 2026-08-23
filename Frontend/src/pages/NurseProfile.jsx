@@ -1,11 +1,11 @@
 import React, { useEffect } from "react";
-import { useNursedata, useReview } from "../Zustand/zustanditems";
+import { useNursedata, useReview } from "../store";
 import Navbar from "../components/Navbar";
 import { assets } from "../assets/assets";
 import { useNavigate } from "react-router-dom";
 import NurseReview from "../components/NurseReview";
 import NurseReviews from "../components/NurseReviews";
-import { BASE_URL } from "../../config";
+import { BASE_URL } from "../config/env.js";
 const NurseProfile = () => {
     const nurse = useNursedata(state => state.Nurse)
     const navigate = useNavigate()

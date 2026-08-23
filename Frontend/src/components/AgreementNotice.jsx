@@ -1,6 +1,6 @@
 import React from "react";
 import { useNavigate } from "react-router-dom";
-import { useNursedata } from "../Zustand/zustanditems";
+import { useNursedata } from "../store";
 import { AlertCircle } from "lucide-react";
 
 const AgreementNotice = () => {

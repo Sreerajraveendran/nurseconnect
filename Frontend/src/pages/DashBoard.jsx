@@ -1,7 +1,8 @@
+import { BASE_URL } from "../config/env.js";
 import React, { useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { assets } from '../assets/assets'
-import { useUserdata } from '../Zustand/zustanditems'
+import { useUserdata } from '../store'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import Popup from '../components/Popup'
 import HospitalLandingPage from '../components/HospitalLandingPage'
@@ -39,7 +40,7 @@ const DashBoard = () => {
     logout();
     navigate('/');
   };
-  const BASE_URL = "http://localhost:5000";
+  // BASE_URL now comes from src/config/env.js
 
   return (
     <div className='min-h-screen bg-white '>

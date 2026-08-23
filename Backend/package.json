@@ -1,34 +1,32 @@
 {
   "name": "backend",
   "version": "1.0.0",
-  "main": "index.js",
-  "scripts": {
-    "dev": "nodemon Backend/index.js"
-  },
-  "keywords": [],
-  "author": "",
+  "description": "NurseConnect API",
   "license": "ISC",
-  "description": "",
   "type": "module",
+  "main": "src/server.js",
+  "scripts": {
+    "dev": "nodemon src/server.js",
+    "start": "node src/server.js",
+    "seed:admin": "node src/scripts/seedAdmin.js"
+  },
   "dependencies": {
-    "@clerk/clerk-sdk-node": "^4.13.23",
-    "@sentry/node": "^9.14.0",
     "axios": "^1.9.0",
-    "bcrypt": "^5.1.1",
-    "bcryptjs": "^3.0.2",
-    "cloudinary": "^2.6.0",
+    "bcrypt": "^6.0.0",
     "cors": "^2.8.5",
     "dotenv": "^16.5.0",
     "express": "^5.1.0",
-    "js-cookie": "^3.0.5",
+    "express-rate-limit": "^7.5.0",
+    "helmet": "^8.1.0",
     "jsonwebtoken": "^9.0.2",
     "mongoose": "^8.14.0",
-    "multer": "^1.4.5-lts.2",
-    "node-cron": "^4.1.0",
-    "nodemailer": "^7.0.3",
-    "nodemon": "^3.1.10",
+    "multer": "^2.0.0",
+    "nodemailer": "^9.0.5",
+    "sanitize-html": "^2.14.0",
     "stripe": "^18.1.1",
-    "svix": "^1.42.0",
     "zod": "^3.24.3"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.10"
   }
 }

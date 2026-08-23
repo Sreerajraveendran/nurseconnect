@@ -1,6 +1,7 @@
+import { BASE_URL } from "../config/env.js";
 import React, { useState } from "react";
 import UpdateRecruiterProfile from "../components/UpdateRecruiterProfile";
-import { useUserdata } from "../Zustand/zustanditems";
+import { useUserdata } from "../store";
 
 const UserProfile = () => {
     const user = useUserdata(state => state.user)
@@ -17,7 +18,7 @@ const UserProfile = () => {
                         <div className="relative group">
                             {user?.image ? (
                                 <img
-                                    src={`http://localhost:5000${user.image}`}
+                                    src={`${BASE_URL}${user.image}`}
                                     alt={user.name}
                                     className="w-32 h-32 rounded-full object-cover border-4 border-indigo-300 shadow-md group-hover:scale-105 transition-transform"
                                 />

@@ -4,7 +4,7 @@ import AdminSidebar from '../components/AdminSidebar';
 import StatsCards from '../components/StatsCards';
 import { assets, jobs } from '../assets/assets';
 import JobsChart from '../components/JobChart';
-import { usejobdetails, useNursedata, useUserdata } from '../Zustand/zustanditems';
+import { usejobdetails, useNursedata, useUserdata } from '../store';
 import NurseStatsGraph from '../components/NurseStatsGraph';
 import JobCountLineChart from '../components/JobCountLineChart';
 const Admin = () => {

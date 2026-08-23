@@ -1,6 +1,7 @@
+import { BASE_URL } from "../config/env.js";
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { usePhoneValidation, useUserdata } from "../Zustand/zustanditems";
+import { usePhoneValidation, useUserdata } from "../store";
 import { X, UploadCloud, Eye, EyeOff, Plus, Pencil, Trash2, Ban } from "lucide-react";
 import { toast, ToastContainer } from 'react-toastify';
 import { useEffect } from 'react';
@@ -391,7 +392,7 @@ const AdminHospital = () => {
                             <div className="flex-shrink-0 md:w-1/3 flex flex-col items-center text-center">
                                 {form.image ? (
                                     <img
-                                        src={`http://localhost:5000${form.image}`}
+                                        src={`${BASE_URL}${form.image}`}
                                         alt="Profile"
                                         className="w-32 h-32 rounded-full object-cover border-4 border-blue-500 shadow"
                                     />

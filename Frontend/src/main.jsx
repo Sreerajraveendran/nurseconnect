@@ -4,10 +4,22 @@ import "./index.css";
 import App from "./App.jsx";
 import { BrowserRouter } from "react-router-dom";
 import { AppContextProvider } from "./context/Appcontext.jsx";
-import { Elements } from '@stripe/react-stripe-js';
-import { loadStripe } from '@stripe/stripe-js';
+import { Elements } from "@stripe/react-stripe-js";
+import { loadStripe } from "@stripe/stripe-js";
+import { STRIPE_PUBLISHABLE_KEY } from "./config/env.js";
 
-const stripePromise = loadStripe("pk_test_51RQW5IGgq0PsWpsp5yyUYkFIzsYIlxaRTk2bZaHJyw6aYxGsyWDg6hEgRdqIez7uwLZIOuq0jMQJ0mtJ9wmRSFTD00q7AnRQ6V");
+// The publishable key is safe in the bundle, but it still belongs in config so
+// test and live deployments do not need a code change to switch accounts.
+const stripePromise = STRIPE_PUBLISHABLE_KEY
+  ? loadStripe(STRIPE_PUBLISHABLE_KEY)
+  : null;
+
+if (!STRIPE_PUBLISHABLE_KEY) {
+  console.warn(
+    "VITE_STRIPE_PUBLISHABLE_KEY is not set - payment forms will not render. " +
+      "Copy Frontend/.env.example to Frontend/.env.",
+  );
+}
 
 createRoot(document.getElementById("root")).render(
   <StrictMode>
@@ -18,5 +30,5 @@ createRoot(document.getElementById("root")).render(
         </Elements>
       </AppContextProvider>
     </BrowserRouter>
-  </StrictMode>
+  </StrictMode>,
 );

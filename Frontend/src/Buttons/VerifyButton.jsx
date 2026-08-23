@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useNursedata } from "../Zustand/zustanditems"; // adjust path if needed
+import { useNursedata } from "../store"; // adjust path if needed
 
 const VerifyButton = ({ nurseId, initiallyVerified = false }) => {
     const [isVerified, setIsVerified] = useState(initiallyVerified);

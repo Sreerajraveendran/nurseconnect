@@ -1,9 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
-import { useNursedata } from '../Zustand/zustanditems';
+import { useNursedata } from '../store';
 import { ToastContainer, toast } from 'react-toastify';
-import { BASE_URL } from '../../config';
+import { BASE_URL } from '../config/env.js';
 const NurseRegister = () => {
 
     const [step, setStep] = useState(1);

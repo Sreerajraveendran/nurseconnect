@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { usePayment } from '../Zustand/zustanditems';
+import { usePayment } from '../store';
 import PaymentsTable from '../components/PaymentsTable';
 
 const AdminPayments = () => {

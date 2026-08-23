@@ -1,5 +1,6 @@
+import { BASE_URL } from "../config/env.js";
 import React, { useState, useEffect } from 'react';
-import { useUserdata } from '../Zustand/zustanditems';
+import { useUserdata } from '../store';
 import { toast, ToastContainer } from 'react-toastify';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, UploadCloud } from 'lucide-react';
@@ -41,7 +42,7 @@ const UpdateRecruiterProfile = ({ user, show, onClose }) => {
                 location: user.location || '',
                 address: user.address || '',
             });
-            setImagePreview(user.image ? `http://localhost:5000${user.image}` : null);
+            setImagePreview(user.image ? `${BASE_URL}${user.image}` : null);
         }
     }, [user]);
 

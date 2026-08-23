@@ -6,43 +6,33 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "lint": "eslint ."
   },
   "dependencies": {
-    "@clerk/clerk-react": "^5.28.2",
-    "@react-google-maps/api": "^2.20.6",
     "@react-three/drei": "^10.2.0",
     "@react-three/fiber": "^9.1.2",
     "@stripe/react-stripe-js": "^3.7.0",
     "@stripe/stripe-js": "^7.3.0",
     "axios": "^1.9.0",
     "dayjs": "^1.11.13",
+    "dompurify": "^3.2.4",
     "framer-motion": "^12.10.5",
-    "js-cookie": "^3.0.5",
-    "jspdf": "^3.0.1",
-    "jspdf-autotable": "^5.0.2",
+    "jspdf": "^4.2.1",
     "k-convert": "^1.0.6",
     "leaflet": "^1.9.4",
-    "leaflet-geosearch": "^4.2.0",
-    "lottie-react": "^2.4.1",
     "lucide-react": "^0.507.0",
     "moment": "^2.30.1",
-    "quill": "^2.0.3",
+    "quill": "2.0.2",
     "react": "^19.0.0",
-    "react-clock": "^5.1.0",
     "react-dom": "^19.0.0",
     "react-icons": "^5.5.0",
     "react-leaflet": "^5.0.0",
-    "react-leaflet-geosearch": "^0.3.4",
     "react-router-dom": "^7.5.1",
-    "react-time-picker": "^7.0.0",
-    "react-timekeeper": "^2.2.1",
     "react-toastify": "^11.0.5",
     "recharts": "^2.15.3",
     "styled-components": "^6.1.18",
     "three": "^0.177.0",
-    "toastify": "^2.0.1",
     "zustand": "^5.0.3"
   },
   "devDependencies": {
@@ -57,7 +47,6 @@
     "globals": "^16.0.0",
     "postcss": "^8.5.3",
     "tailwindcss": "^3.4.17",
-    "vite": "^6.3.1",
-    "vite-tsconfig-paths": "^5.1.4"
+    "vite": "^6.3.1"
   }
 }

@@ -15,7 +15,7 @@ import {
     AxeIcon,
 } from 'lucide-react';
 import { NavLink, useNavigate } from 'react-router-dom';
-import { useComplaint } from '../Zustand/zustanditems';
+import { useComplaint } from '../store';
 
 const navItems = [
     { label: 'Manage Nurses', icon: ClipboardPlus, path: '/admin/nurse' },

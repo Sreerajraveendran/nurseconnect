@@ -1,5 +1,5 @@
 import React from 'react'
-import { useAttendance, useCertificate } from '../Zustand/zustanditems'
+import { useAttendance, useCertificate } from '../store'
 import { useEffect } from 'react'
 import jsPDF from 'jspdf';
 import { toast, ToastContainer } from 'react-toastify';

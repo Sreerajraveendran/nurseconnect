@@ -1,3 +1,5 @@
+import SafeHtml from "../components/SafeHtml.jsx";
+import { BASE_URL } from "../config/env.js";
 import React, { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import Navbar from "../components/Navbar";
@@ -5,7 +7,7 @@ import { assets } from "../assets/assets";
 import kconvert from 'k-convert';
 import moment from "moment"
 import Jobcard from "../components/Jobcard"
-import { usejobdetails } from "../Zustand/zustanditems";
+import { usejobdetails } from "../store";
 import { MapContainer, TileLayer, Marker, Popup, LayersControl } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 import L from 'leaflet';
@@ -13,9 +15,9 @@ import MapUpdater from "../Map/MapUdater";
 import markerIcon2x from 'leaflet/dist/images/marker-icon-2x.png';
 import markerIcon from 'leaflet/dist/images/marker-icon.png';
 import markerShadow from 'leaflet/dist/images/marker-shadow.png';
-import { useNursedata } from '../Zustand/zustanditems'
+import { useNursedata } from '../store'
 import { ToastContainer, toast } from "react-toastify";
-import { useApplicationStore, useNotificationStore } from "../Zustand/zustanditems";
+import { useApplicationStore, useNotificationStore } from "../store";
 import Footer from "../components/Footer";
 import Loading from "../components/Loading";
 
@@ -211,7 +213,7 @@ function Applyjobs() {
                   {jobFromId?.user?.image ? (
                     <div className="relative group">
                       <img
-                        src={`http://localhost:5000${jobFromId.user.image}`}
+                        src={`${BASE_URL}${jobFromId.user.image}`}
                         alt={`${jobFromId.user.name} logo`}
                         className="w-28 h-28 object-cover rounded-full border-4 border-indigo-300 shadow-md transition-transform duration-300 group-hover:scale-105"
                       />
@@ -293,7 +295,7 @@ function Applyjobs() {
             {/* Left: Job Description */}
             <div className="lg:w-2/3">
               <h2 className="text-xl font-semibold mb-4 text-gray-800">Job Description</h2>
-              <div className="custom-html prose max-w-none" dangerouslySetInnerHTML={{ __html: jobFromId.description || '' }}></div>
+              <SafeHtml className="custom-html prose max-w-none" html={jobFromId.description || ''} />
               <button
                 onClick={nursehandle}
                 className={`mt-6 rounded-full py-3 px-10 font-bold shadow-lg transform transition

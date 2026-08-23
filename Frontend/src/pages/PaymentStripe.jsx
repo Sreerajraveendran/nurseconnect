@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { useStripe, useElements, CardElement } from "@stripe/react-stripe-js";
-import { usePayment } from "../Zustand/zustanditems";
-import { useUserdata, useAttendance } from "../Zustand/zustanditems";
+import { usePayment } from "../store";
+import { useUserdata, useAttendance } from "../store";
 import { useParams, useNavigate } from "react-router-dom";
 import moment from "moment";
 import { ToastContainer, toast } from "react-toastify";

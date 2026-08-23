@@ -4,14 +4,14 @@ import Hero from "../components/Hero";
 import Joblisting from "../components/Joblisting";
 import { useContext } from "react";
 import { appContext } from "../context/Appcontext";
-import { useNursedata } from "../Zustand/zustanditems";
+import { useNursedata } from "../store";
 import { useEffect } from "react";
 import HowItWorks from "../components/HowItWorks";
 import Footer from "../components/Footer";
 import Loading from "../components/Loading";
 import { useState } from "react";
 import AlertBox from "../components/AlertBox";
-import ConfirmationBoxes from "../components/ConfirmationBoxes ";
+import ConfirmationBoxes from "../components/ConfirmationBoxes";
 import AgreementNotice from "../components/AgreementNotice";
 const Home = () => {
   const { registered } = useNursedata(state => state.Nurse) || {};

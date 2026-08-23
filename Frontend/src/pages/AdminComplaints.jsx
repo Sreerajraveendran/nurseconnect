@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { useComplaint } from "../Zustand/zustanditems";
+import { useComplaint } from "../store";
 import moment from "moment";
 import ComplaintImages from "../components/ComplaintImages";
 

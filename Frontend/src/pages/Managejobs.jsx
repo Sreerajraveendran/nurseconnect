@@ -1,7 +1,8 @@
+import SafeHtml from "../components/SafeHtml.jsx";
 import React, { useState, useEffect } from 'react'
 import { manageJobsData } from '../assets/assets'
 import { useNavigate } from 'react-router-dom'
-import { useApplicationCountStore, usejobdetails, useUserdata } from '../Zustand/zustanditems'
+import { useApplicationCountStore, usejobdetails, useUserdata } from '../store'
 import moment from 'moment'
 import { EyeIcon } from 'lucide-react'
 
@@ -176,7 +177,7 @@ const Managejobs = () => {
                             </div>
                             <div className="md:col-span-2">
                                 <h4 className="text-sm font-semibold text-gray-500">Description</h4>
-                                <p className="text-gray-800 whitespace-pre-line" dangerouslySetInnerHTML={{ __html: form.description || '' }}></p>
+                                <SafeHtml as="p" className="text-gray-800 whitespace-pre-line" html={form.description || ''} />
                             </div>
                         </div>
 

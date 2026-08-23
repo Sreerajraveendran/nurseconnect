@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
-import { useCertificate, useNursedata } from "../Zustand/zustanditems";
+import { useCertificate, useNursedata } from "../store";
 import { toast, ToastContainer } from "react-toastify";
-import { BASE_URL } from "../../config";
+import { BASE_URL } from "../config/env.js";
 const ApplyCertificate = () => {
     const { certificateData, createRequest } = useCertificate();
     const nurse = useNursedata(state => state.Nurse)
