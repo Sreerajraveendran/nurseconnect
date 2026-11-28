@@ -1,8 +1,7 @@
 import stripe from "../../config/stripe.js";
 import env from "../../config/env.js";
-import logger from "../../config/logger.js";
-import Nurse from "../nurses/nurses.model.js";
-import ApiError from "../../utils/ApiError.js";
+import { logger, ApiError } from "@nurseconnect/common";
+import * as nursesService from "../nurses/nurses.service.js";
 
 /**
  * Creates (or reuses) the nurse's Stripe Express account and returns an
@@ -10,7 +9,7 @@ import ApiError from "../../utils/ApiError.js";
  * connected account for the same nurse orphans any balance on the first.
  */
 export async function createOnboardingLink(nurseId) {
-  const nurse = await Nurse.findById(nurseId);
+  const nurse = await nursesService.findPayoutProfile(nurseId);
   if (!nurse) throw ApiError.notFound("Nurse not found");
 
   let accountId = nurse.stripeAccountId;
@@ -23,11 +22,11 @@ export async function createOnboardingLink(nurseId) {
         card_payments: { requested: true },
         transfers: { requested: true },
       },
-      metadata: { nurseId: String(nurse._id) },
+      metadata: { nurseId: nurse.id },
     });
 
     accountId = account.id;
-    await Nurse.findByIdAndUpdate(nurseId, { stripeAccountId: accountId });
+    await nursesService.attachStripeAccount(nurseId, accountId);
     logger.info(`Created Stripe account ${accountId} for nurse ${nurseId}`);
   }
 
@@ -42,7 +41,7 @@ export async function createOnboardingLink(nurseId) {
 }
 
 export async function getAccountOverview(nurseId) {
-  const nurse = await Nurse.findById(nurseId);
+  const nurse = await nursesService.findPayoutProfile(nurseId);
   if (!nurse?.stripeAccountId) {
     throw ApiError.notFound("Stripe account not found");
   }
@@ -57,7 +56,7 @@ export async function getAccountOverview(nurseId) {
 }
 
 export async function createLoginLink(nurseId) {
-  const nurse = await Nurse.findById(nurseId);
+  const nurse = await nursesService.findPayoutProfile(nurseId);
   if (!nurse?.stripeAccountId) {
     throw ApiError.notFound("Stripe account not found");
   }

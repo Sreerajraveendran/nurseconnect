@@ -1,6 +1,5 @@
-import asyncHandler from "../../utils/asyncHandler.js";
-import env from "../../config/env.js";
-import { ROLES } from "../../middleware/authorize.js";
+import { asyncHandler, ROLES } from "@nurseconnect/common";
+import { publicPath } from "../../middleware/upload.js";
 import * as complaintsService from "./complaints.service.js";
 
 export const create = asyncHandler(async (req, res) => {
@@ -12,7 +11,7 @@ export const create = asyncHandler(async (req, res) => {
   // Stored as "uploads/<file>" with forward slashes. Multer's `file.path` uses
   // the OS separator, which produced backslashes in URLs on Windows.
   const images = (req.files ?? []).map(
-    (file) => `${env.UPLOAD_DIR}/${file.filename}`,
+    (file) => publicPath(file.filename).slice(1),
   );
 
   const complaint = await complaintsService.create({

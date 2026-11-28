@@ -1,6 +1,6 @@
 import mongoose from "mongoose";
 import bcrypt from "bcrypt";
-import { ROLES } from "../../middleware/authorize.js";
+import { ROLES } from "@nurseconnect/common";
 
 const SALT_ROUNDS = 10;
 

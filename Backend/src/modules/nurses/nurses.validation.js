@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { objectId } from "../../middleware/validate.js";
+import { objectId } from "@nurseconnect/common";
 
 const email = z.string().trim().toLowerCase().email("Must be a valid email");
 

@@ -1,6 +1,5 @@
 import Job from "./jobs.model.js";
-import ApiError from "../../utils/ApiError.js";
-import sanitizeRichText from "../../utils/sanitizeHtml.js";
+import { ApiError, sanitizeRichText } from "@nurseconnect/common";
 
 /**
  * Recruiter details are joined for the job cards, but only the fields the UI

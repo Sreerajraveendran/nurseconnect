@@ -9,9 +9,15 @@
     "dev": "nodemon src/server.js",
     "start": "node src/server.js",
     "seed:admin": "node src/scripts/seedAdmin.js",
-    "seed:demo": "node src/scripts/seedDemo.js"
+    "seed:demo": "node src/scripts/seedDemo.js",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "migrate:uploads": "node src/scripts/migrateUploadsToS3.js"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.700.0",
+    "@aws-sdk/lib-storage": "^3.700.0",
+    "@nurseconnect/common": "1.0.0",
     "axios": "^1.9.0",
     "bcrypt": "^6.0.0",
     "cors": "^2.8.5",
@@ -19,15 +25,21 @@
     "express": "^5.1.0",
     "express-rate-limit": "^7.5.0",
     "helmet": "^8.1.0",
+    "ioredis": "^5.4.2",
     "jsonwebtoken": "^9.0.2",
     "mongoose": "^8.14.0",
     "multer": "^2.0.0",
     "nodemailer": "^9.0.5",
-    "sanitize-html": "^2.14.0",
+    "rate-limit-redis": "^4.2.0",
     "stripe": "^18.1.1",
     "zod": "^3.24.3"
   },
   "devDependencies": {
-    "nodemon": "^3.1.10"
+    "aws-sdk-client-mock": "^4.1.0",
+    "ioredis-mock": "^8.9.0",
+    "mongodb-memory-server": "^10.4.3",
+    "nodemon": "^3.1.10",
+    "supertest": "^7.3.2",
+    "vitest": "^3.2.7"
   }
 }

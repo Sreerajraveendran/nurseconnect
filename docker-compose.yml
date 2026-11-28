@@ -1,15 +1,38 @@
-# Full local stack: MongoDB + API + built SPA.
+# Full local stack: gateway + API + MongoDB + Redis + object storage + SPA.
 #
 #   docker compose up --build          start everything
-#   docker compose exec api npm run seed:demo    load demo data
+#   docker compose exec -e NODE_ENV=development api npm run seed:demo   load demo data
+#   docker compose exec api npm run migrate:uploads  copy old disk uploads into the bucket
 #   docker compose down                stop (volumes survive)
-#   docker compose down -v             stop and delete the database
+#   docker compose down -v             stop and delete all data
 #
 # Configuration comes from .env at the repo root - copy .env.docker.example.
+#
+# Request path:  browser -> gateway (:5000) -> api -> mongo / redis / objectstore
+# The gateway is the only published API port. It routes by path prefix (see
+# services/gateway/nginx.conf), which is where services are switched in as
+# they are extracted from the monolith.
 
 name: nurseconnect
 
 services:
+  gateway:
+    image: nginxinc/nginx-unprivileged:1.27-alpine
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_started
+    volumes:
+      - ./services/gateway/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    ports:
+      # Same host port the API used to publish, so VITE_BASE_URL is unchanged.
+      - "${API_PORT:-5000}:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/gateway/healthz || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+
   mongo:
     image: mongo:8
     restart: unless-stopped
@@ -26,6 +49,47 @@ services:
       retries: 10
       start_period: 20s
 
+  redis:
+    image: redis:7.4-alpine
+    restart: unless-stopped
+    # OTP codes and rate-limit counters are short-lived by design, so no
+    # persistence: losing them on restart only means re-requesting a code.
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # S3-compatible object storage for uploads. SeaweedFS rather than MinIO:
+  # MinIO no longer publishes community container images. The API speaks
+  # plain S3, so swapping this for AWS S3 or another server is config only.
+  objectstore:
+    image: chrislusf/seaweedfs:4.53
+    restart: unless-stopped
+    environment:
+      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:?S3_ACCESS_KEY_ID is required - see .env.docker.example}
+      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:?S3_SECRET_ACCESS_KEY is required}
+    # The S3 gateway takes its credentials from a JSON identity file; write it
+    # from the environment so no secret is committed. ($$ = literal $ for the
+    # container's shell, not compose interpolation.)
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        printf '{"identities":[{"name":"nurseconnect","credentials":[{"accessKey":"%s","secretKey":"%s"}],"actions":["Admin","Read","Write","List","Tagging"]}]}' \
+          "$$S3_ACCESS_KEY_ID" "$$S3_SECRET_ACCESS_KEY" > /tmp/s3.json
+        exec weed server -dir=/data -s3 -s3.port=8333 -s3.config=/tmp/s3.json -master.volumeSizeLimitMB=1024
+    volumes:
+      - object-data:/data
+    healthcheck:
+      # Any HTTP answer means the S3 gateway is up (an anonymous request is
+      # refused, which is fine here).
+      test: ["CMD-SHELL", "wget -S --spider http://127.0.0.1:8333/ 2>&1 | grep -q 'HTTP/'"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+
   api:
     build:
       context: .
@@ -39,10 +103,15 @@ services:
       mongo:
         # Wait for a database that answers, not merely a started container.
         condition: service_healthy
+      redis:
+        condition: service_healthy
+      objectstore:
+        condition: service_healthy
     environment:
       NODE_ENV: production
       PORT: 5000
       MONGODB_URI: mongodb://mongo:27017/portal
+      REDIS_URL: redis://redis:6379
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required - see .env.docker.example}
       JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-7d}
       # Must list the origin the browser loads the SPA from.
@@ -57,14 +126,22 @@ services:
       MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-5}
       OTP_TTL_MINUTES: ${OTP_TTL_MINUTES:-10}
       LOG_LEVEL: ${LOG_LEVEL:-info}
+      # Uploads go to the object store. Set STORAGE_DRIVER=disk to fall back to
+      # the local `uploads` volume (single instance only).
+      STORAGE_DRIVER: ${STORAGE_DRIVER:-s3}
+      S3_ENDPOINT: http://objectstore:8333
+      S3_BUCKET: ${S3_BUCKET:-nurseconnect-uploads}
+      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID}
+      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY}
       # Consumed only by the seed scripts.
       ADMIN_NAME: ${ADMIN_NAME:-Administrator}
       ADMIN_EMAIL: ${ADMIN_EMAIL:-}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
-    ports:
-      - "${API_PORT:-5000}:5000"
+    # No ports: the API is reached only through the gateway.
     volumes:
-      # Uploaded files must outlive the container.
+      # Files uploaded before the move to object storage. Kept mounted so
+      # `npm run migrate:uploads` can copy them into the bucket; also backs
+      # STORAGE_DRIVER=disk. Can be dropped once migrated.
       - uploads:/app/Backend/uploads
 
   web:
@@ -73,16 +150,17 @@ services:
       dockerfile: Frontend/Dockerfile
       args:
         # Baked into the bundle at build time, so this is the URL the BROWSER
-        # uses - localhost with the API's published port, not "http://api:5000".
+        # uses - the gateway's published port, not "http://gateway:8080".
         # Changing it requires a rebuild, not a restart.
         VITE_BASE_URL: ${VITE_BASE_URL:-http://localhost:5000}
         VITE_STRIPE_PUBLISHABLE_KEY: ${VITE_STRIPE_PUBLISHABLE_KEY:-}
     restart: unless-stopped
     depends_on:
-      - api
+      - gateway
     ports:
       - "${WEB_PORT:-5173}:8080"
 
 volumes:
   mongo-data:
+  object-data:
   uploads:

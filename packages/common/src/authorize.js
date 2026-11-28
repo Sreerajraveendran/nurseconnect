@@ -1,4 +1,4 @@
-import ApiError from "../utils/ApiError.js";
+import ApiError from "./ApiError.js";
 
 export const ROLES = Object.freeze({
   ADMIN: "admin",

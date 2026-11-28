@@ -1,14 +1,12 @@
 import axios from "axios";
-import asyncHandler from "../../utils/asyncHandler.js";
-import ApiError from "../../utils/ApiError.js";
+import { asyncHandler, ApiError, logger } from "@nurseconnect/common";
 import env from "../../config/env.js";
-import logger from "../../config/logger.js";
 import { sendVerificationCode } from "./mailer.js";
 import { issueCode, verifyCode } from "./otpStore.js";
 
 export const sendEmailCode = asyncHandler(async (req, res) => {
   const { email } = req.body;
-  const code = issueCode(email);
+  const code = await issueCode(email);
 
   // The code itself is never logged - that would put it in plain text in the
   // log stream, which the previous implementation did.
@@ -20,7 +18,7 @@ export const sendEmailCode = asyncHandler(async (req, res) => {
 
 export const verifyEmailCode = asyncHandler(async (req, res) => {
   const { email, code } = req.body;
-  const result = verifyCode(email, code);
+  const result = await verifyCode(email, code);
 
   if (!result.ok) throw ApiError.badRequest(result.reason);
 

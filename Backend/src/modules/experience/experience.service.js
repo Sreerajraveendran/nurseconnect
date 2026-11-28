@@ -1,6 +1,5 @@
 import ExperienceRequest from "./experience.model.js";
-import ApiError from "../../utils/ApiError.js";
-import pick from "../../utils/pick.js";
+import { ApiError, pick } from "@nurseconnect/common";
 
 export function create(data) {
   return ExperienceRequest.create(data);

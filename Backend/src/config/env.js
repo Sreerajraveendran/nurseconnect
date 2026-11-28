@@ -53,10 +53,26 @@ const envSchema = z.object({
   // Optional third-party phone validation. The route reports 503 when absent.
   NUMVERIFY_ACCESS_KEY: optional(z.string()),
 
+  // Where uploads are stored: "disk" (UPLOAD_DIR, one instance only) or "s3"
+  // (an S3-compatible bucket - MinIO under compose).
+  STORAGE_DRIVER: z.enum(["disk", "s3"]).default("disk"),
   UPLOAD_DIR: z.string().default("uploads"),
+  S3_ENDPOINT: optional(z.string().url()),
+  S3_REGION: z.string().default("us-east-1"),
+  S3_BUCKET: z.string().default("nurseconnect-uploads"),
+  S3_ACCESS_KEY_ID: optional(z.string()),
+  S3_SECRET_ACCESS_KEY: optional(z.string()),
+  S3_FORCE_PATH_STYLE: z
+    .enum(["true", "false"])
+    .default("true")
+    .transform((value) => value === "true"),
   MAX_UPLOAD_MB: z.coerce.number().positive().default(5),
 
   OTP_TTL_MINUTES: z.coerce.number().positive().default(10),
+
+  // Shared state (OTP codes, rate-limit counters). Optional for a single local
+  // process; required as soon as more than one instance runs.
+  REDIS_URL: optional(z.string().regex(/^rediss?:\/\//, "REDIS_URL must start with redis:// or rediss://")),
 
   // Seed script only; never required for normal boot.
   ADMIN_EMAIL: optional(z.string().email()),

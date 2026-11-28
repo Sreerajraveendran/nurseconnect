@@ -3,8 +3,8 @@
 # API image. Build from the REPOSITORY ROOT, not from Backend/:
 #   docker build -f Backend/Dockerfile -t nurseconnect-api .
 #
-# The root is the npm workspace root, so the lockfile and both workspace
-# manifests have to be in the build context for `npm ci` to resolve.
+# The root is the npm workspace root, so the lockfile and every workspace
+# manifest have to be in the build context for `npm ci` to resolve.
 
 # ---------------------------------------------------------------- deps
 FROM node:22-bookworm-slim AS deps
@@ -22,9 +22,10 @@ RUN apt-get update \
 COPY package.json package-lock.json ./
 COPY Backend/package.json Backend/package.json
 COPY Frontend/package.json Frontend/package.json
+COPY packages/common/package.json packages/common/package.json
 
 # --omit=dev drops nodemon and the root's concurrently.
-RUN npm ci --omit=dev --workspace=backend --include-workspace-root
+RUN npm ci --omit=dev --workspace=backend --workspace=@nurseconnect/common --include-workspace-root
 
 # --------------------------------------------------------------- runtime
 FROM node:22-bookworm-slim AS runtime
@@ -37,14 +38,17 @@ WORKDIR /app
 
 # Workspace installs hoist to the root node_modules; Node's resolution walks up
 # from /app/Backend/src, so this is all that is needed.
+# node_modules/@nurseconnect/common is a symlink to /app/packages/common.
 COPY --from=deps /app/node_modules ./node_modules
 COPY package.json ./
+COPY packages/common ./packages/common
 
 # Source last - the layer that changes most often.
 COPY Backend/package.json ./Backend/package.json
 COPY Backend/src ./Backend/src
 
-# Uploads are written relative to cwd, so cwd must be the workspace directory.
+# With STORAGE_DRIVER=disk, uploads are written relative to cwd, so cwd must
+# be the workspace directory.
 WORKDIR /app/Backend
 
 # Run unprivileged. `node` (uid 1000) ships with the base image.

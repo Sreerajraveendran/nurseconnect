@@ -1,7 +1,6 @@
 import Nurse from "./nurses.model.js";
-import ApiError from "../../utils/ApiError.js";
+import { ApiError, ROLES } from "@nurseconnect/common";
 import { signAccessToken } from "../../utils/token.js";
-import { ROLES } from "../../middleware/authorize.js";
 
 /**
  * Profile fields a nurse may set on themselves. Certificate/image filenames are
@@ -92,6 +91,25 @@ export function listAll() {
 
 export function count() {
   return Nurse.countDocuments();
+}
+
+/**
+ * The payout-facing view of a nurse, for the payments and payouts modules.
+ * Returns null rather than throwing so callers choose their own 404 message.
+ *
+ * Other modules go through these two functions instead of importing the Nurse
+ * model, so the Stripe account mapping can later move to the payments service
+ * behind the same interface.
+ */
+export async function findPayoutProfile(id) {
+  const nurse = await Nurse.findById(id).select("name email stripeAccountId");
+  if (!nurse) return null;
+  return {
+    id: String(nurse._id),
+    name: nurse.name,
+    email: nurse.email,
+    stripeAccountId: nurse.stripeAccountId ?? null,
+  };
 }
 
 export async function attachStripeAccount(id, stripeAccountId) {

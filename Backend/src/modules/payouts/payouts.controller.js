@@ -1,4 +1,4 @@
-import asyncHandler from "../../utils/asyncHandler.js";
+import { asyncHandler } from "@nurseconnect/common";
 import * as payoutsService from "./payouts.service.js";
 
 export const createOnboardingLink = asyncHandler(async (req, res) => {

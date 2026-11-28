@@ -1,7 +1,6 @@
 import { Router } from "express";
 import authenticate from "../../middleware/authenticate.js";
-import { authorize, authorizeSelfOrAdmin, ROLES } from "../../middleware/authorize.js";
-import validate from "../../middleware/validate.js";
+import { authorize, authorizeSelfOrAdmin, ROLES, validate } from "@nurseconnect/common";
 import { uploadDocument } from "../../middleware/upload.js";
 import { authLimiter } from "../../middleware/rateLimit.js";
 import * as controller from "./nurses.controller.js";

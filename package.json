@@ -6,6 +6,7 @@
   "license": "ISC",
   "type": "module",
   "workspaces": [
+    "packages/*",
     "Backend",
     "Frontend"
   ],
@@ -20,7 +21,8 @@
     "start": "npm run start --workspace=backend",
     "lint": "npm run lint --workspaces --if-present",
     "seed:admin": "npm run seed:admin --workspace=backend",
-    "seed:demo": "npm run seed:demo --workspace=backend"
+    "seed:demo": "npm run seed:demo --workspace=backend",
+    "test": "npm run test --workspace=backend"
   },
   "devDependencies": {
     "concurrently": "^9.1.2"

@@ -1,7 +1,7 @@
 import stripe from "../../config/stripe.js";
 import Payment from "./payments.model.js";
-import Nurse from "../nurses/nurses.model.js";
-import ApiError from "../../utils/ApiError.js";
+import * as nursesService from "../nurses/nurses.service.js";
+import { ApiError } from "@nurseconnect/common";
 
 /**
  * Creates the Stripe PaymentIntent and its local record.
@@ -10,7 +10,7 @@ import ApiError from "../../utils/ApiError.js";
  * so a payment can only ever be attributed to the account that initiated it.
  */
 export async function createIntent({ payerId, job, nurse, amount, currency = "inr" }) {
-  const nurseData = await Nurse.findById(nurse);
+  const nurseData = await nursesService.findPayoutProfile(nurse);
   if (!nurseData) throw ApiError.notFound("Nurse not found");
   if (!nurseData.stripeAccountId) {
     throw ApiError.badRequest("This nurse has not connected a payout account yet");

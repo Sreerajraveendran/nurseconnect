@@ -1,39 +1,16 @@
-import fs from "node:fs";
-import path from "node:path";
-import crypto from "node:crypto";
 import multer from "multer";
+import { ApiError } from "@nurseconnect/common";
 import env from "../config/env.js";
-import ApiError from "../utils/ApiError.js";
+import storage from "../config/storage.js";
 
-const UPLOAD_ROOT = path.resolve(process.cwd(), env.UPLOAD_DIR);
-
-fs.mkdirSync(UPLOAD_ROOT, { recursive: true });
+/**
+ * The public URL prefix. Fixed, not derived from UPLOAD_DIR: the frontend
+ * hardcodes `/uploads/`, so moving the files must not move the URLs.
+ */
+export const UPLOAD_URL_PREFIX = "/uploads";
 
 const IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "image/gif"]);
 const DOCUMENT_TYPES = new Set(["application/pdf"]);
-
-const EXTENSION_BY_MIME = {
-  "image/jpeg": ".jpg",
-  "image/png": ".png",
-  "image/webp": ".webp",
-  "image/gif": ".gif",
-  "application/pdf": ".pdf",
-};
-
-/**
- * Filenames are generated, never derived from `file.originalname`. Client-supplied
- * names are the path-traversal vector here, and these files are served back out
- * over static hosting.
- */
-const storage = multer.diskStorage({
-  destination: (_req, _file, cb) => cb(null, UPLOAD_ROOT),
-  filename: (_req, file, cb) => {
-    const ext =
-      EXTENSION_BY_MIME[file.mimetype] ??
-      path.extname(file.originalname).toLowerCase().replace(/[^a-z0-9.]/g, "");
-    cb(null, `${Date.now()}-${crypto.randomBytes(8).toString("hex")}${ext}`);
-  },
-});
 
 function filterFor(allowedTypes) {
   return (_req, file, cb) => {
@@ -52,7 +29,9 @@ function filterFor(allowedTypes) {
  */
 function createUploader(allowedTypes) {
   return multer({
-    storage,
+    // Disk or S3, per STORAGE_DRIVER. Either way `req.file.filename` is the
+    // generated storage key, which is what controllers persist.
+    storage: storage.multerEngine,
     limits: { fileSize: env.maxUploadBytes, files: 10 },
     fileFilter: filterFor(allowedTypes),
   });
@@ -65,7 +44,6 @@ export const uploadDocument = createUploader(
 
 /** Public URL path for a stored file, as served by the static handler. */
 export function publicPath(filename) {
-  return `/${env.UPLOAD_DIR}/${filename}`;
+  return `${UPLOAD_URL_PREFIX}/${filename}`;
 }
 
-export { UPLOAD_ROOT };

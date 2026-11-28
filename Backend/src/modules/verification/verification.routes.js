@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { z } from "zod";
-import validate from "../../middleware/validate.js";
+import { validate } from "@nurseconnect/common";
 import { otpLimiter } from "../../middleware/rateLimit.js";
 import * as controller from "./verification.controller.js";
 

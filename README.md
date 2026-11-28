@@ -72,28 +72,48 @@ seeding again, so it can be re-run freely without touching real records. Pass
 | `npm start`           | Runs the API in production mode                     |
 | `npm run seed:admin`  | Creates or promotes the admin account               |
 | `npm run lint`        | Lints every workspace that defines a lint script    |
+| `npm test`            | Runs the API contract tests (in-memory MongoDB)     |
+
+### Tests
+
+`npm test` runs the API contract suite in [`Backend/test/`](Backend/test/) with
+Vitest and supertest. Each file starts its own in-memory MongoDB (downloaded on
+the first run), and Stripe and SMTP are replaced by in-memory fakes, so no
+services or credentials are needed. The suite pins the status codes and response
+shapes the frontend depends on, which is what keeps the microservice split safe:
+the same expectations must hold after every module moves. Redis and S3 storage
+paths are covered with `ioredis-mock` and `aws-sdk-client-mock`.
 
 ## Running with Docker
 
-The stack runs as three containers — MongoDB, the API, and the built SPA behind
-nginx. No local Node or MongoDB install is needed.
+The stack runs as six containers. No local Node or MongoDB install is needed.
+
+| Service       | Image                         | Role                                              |
+| ------------- | ----------------------------- | ------------------------------------------------- |
+| `gateway`     | nginx (unprivileged)          | The only public API port; routes by path prefix   |
+| `api`         | `Backend/Dockerfile`          | The monolith, until services are extracted        |
+| `mongo`       | `mongo:8`                     | Database                                          |
+| `redis`       | `redis:7.4-alpine`            | OTP codes and rate-limit counters                 |
+| `objectstore` | `chrislusf/seaweedfs:4.53`    | S3-compatible storage for uploads                 |
+| `web`         | `Frontend/Dockerfile`         | The built SPA behind nginx                        |
 
 ```bash
-cp .env.docker.example .env      # then fill in JWT_SECRET, Stripe and email values
+cp .env.docker.example .env      # then fill in JWT_SECRET, Stripe, email and S3 values
 docker compose up --build
 
 # load the demo dataset (see the note on NODE_ENV below)
 docker compose exec -e NODE_ENV=development api npm run seed:demo
 ```
 
-The SPA is served at `http://localhost:5173` and the API at
-`http://localhost:5000`.
+The SPA is served at `http://localhost:5173` and the API, through the gateway,
+at `http://localhost:5000`. The `api` container publishes no port of its own.
 
 | Command                                | What it does                            |
 | -------------------------------------- | --------------------------------------- |
 | `docker compose up --build`            | Build and start everything              |
 | `docker compose logs -f api`           | Follow API logs                         |
 | `docker compose exec api sh`           | Shell into the API container            |
+| `docker compose exec api npm run migrate:uploads` | Copy pre-existing disk uploads into the bucket |
 | `docker compose down`                  | Stop; database and uploads survive      |
 | `docker compose down -v`               | Stop and **delete** all data            |
 
@@ -108,6 +128,18 @@ into the bundle, so the API URL is fixed when the web image is built — changin
 it needs `docker compose up --build`, not a restart. It also has to be an address
 the *browser* can reach, which is why it is `http://localhost:5000` and not
 `http://api:5000`: the compose service name means nothing outside the network.
+
+**The gateway is where services get switched in.**
+[`services/gateway/nginx.conf`](services/gateway/nginx.conf) maps every public
+path prefix to the container that owns it. Today all of them point at `api`; as
+modules are extracted, one block at a time is pointed at the new service, and
+the frontend's URLs never change.
+
+**Uploads live in the object store.** Files are stored in a private bucket and
+streamed back by the API at the same `/uploads/<file>` URLs as before. Files
+uploaded before this change sit in the `uploads` volume; run
+`npm run migrate:uploads` (above) once to copy them across. Setting
+`STORAGE_DRIVER=disk` goes back to the volume, for a single API instance only.
 
 **Ports, CORS and the API URL move together.** Changing `WEB_PORT` means updating
 `CORS_ORIGINS` to match, or the API will reject every call from the SPA.
@@ -140,8 +172,12 @@ hold a secret: everything in `Frontend/.env` ships to the browser.
 ### Backend
 
 ```
+packages/common/   @nurseconnect/common - shared by every service: ApiError,
+                   asyncHandler, pick, sanitizeRichText, logger, ROLES/authorize,
+                   validate/objectId, error handler
+
 Backend/src/
-  config/       env validation, database, logger, Stripe client
+  config/       env validation, database, Redis, upload storage, Stripe client
   middleware/   authenticate, authorize, validate, upload, rateLimit, error
   modules/      one folder per domain, each with
                   <name>.model.js       Mongoose schema
@@ -149,8 +185,8 @@ Backend/src/
                   <name>.controller.js  HTTP in/out only
                   <name>.routes.js      paths, guards and validation
                   <name>.validation.js  zod schemas (where non-trivial)
-  utils/        ApiError, asyncHandler, pick, token, sanitizeHtml
-  scripts/      seedAdmin
+  utils/        token (JWT signing - moves to the identity service)
+  scripts/      seedAdmin, seedDemo, migrateUploadsToS3
   routes.js     the single mount table for every module
   app.js        builds the Express app (importable by tests)
   server.js     boots the process, handles graceful shutdown
@@ -162,6 +198,11 @@ which keeps the business logic testable without an HTTP layer.
 
 Handlers are wrapped in `asyncHandler` and `throw` `ApiError`; a single error
 middleware maps everything onto a status and a safe client message.
+
+A module never imports another module's model: cross-module reads go through
+the owning module's service (e.g. payments asks `nurses.service` for a nurse's
+payout profile). That boundary is what lets each module move into its own
+service later without rewriting its callers.
 
 ### Frontend
 
@@ -193,10 +234,12 @@ Admins cannot self-register. Use `npm run seed:admin`.
 
 ## Notes
 
-- Uploads are written to `Backend/uploads/` with generated filenames, filtered
-  by MIME type and capped by `MAX_UPLOAD_MB`. They are runtime data and are not
-  tracked in git.
-- Email OTPs live in memory (`Backend/src/modules/verification/otpStore.js`).
-  They are hashed, expiring and attempt-limited, but they do not survive a
-  restart and are not shared between instances — move this to Redis before
-  running more than one API process.
+- Uploads get generated filenames, are filtered by MIME type and capped by
+  `MAX_UPLOAD_MB`. `STORAGE_DRIVER` picks where they go: `disk` (under
+  `UPLOAD_DIR`, the default for `npm run dev`) or `s3` (any S3-compatible
+  bucket, the default under compose). See
+  [`Backend/src/config/storage.js`](Backend/src/config/storage.js).
+- Email OTPs are hashed, expiring and attempt-limited. With `REDIS_URL` set they
+  live in Redis and are shared by every API instance; without it they fall back
+  to process memory, which is fine for one local process only. Rate-limit
+  counters follow the same rule.

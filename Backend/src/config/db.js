@@ -1,6 +1,6 @@
 import mongoose from "mongoose";
 import env from "./env.js";
-import logger from "./logger.js";
+import { logger } from "@nurseconnect/common";
 
 /**
  * Opens the single shared Mongoose connection. Callers await this before the

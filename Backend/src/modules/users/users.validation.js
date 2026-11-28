@@ -1,6 +1,5 @@
 import { z } from "zod";
-import { objectId } from "../../middleware/validate.js";
-import { ROLES } from "../../middleware/authorize.js";
+import { objectId, ROLES } from "@nurseconnect/common";
 
 const email = z.string().trim().toLowerCase().email("Must be a valid email");
 const password = z.string().min(8, "Password must be at least 8 characters");

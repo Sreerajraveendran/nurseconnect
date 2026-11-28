@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { z } from "zod";
 import authenticate from "../../middleware/authenticate.js";
-import validate, { objectId } from "../../middleware/validate.js";
+import { validate, objectId } from "@nurseconnect/common";
 import * as controller from "./confirmations.controller.js";
 
 const router = Router();

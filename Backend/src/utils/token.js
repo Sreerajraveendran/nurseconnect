@@ -1,6 +1,6 @@
 import jwt from "jsonwebtoken";
 import env from "../config/env.js";
-import ApiError from "./ApiError.js";
+import { ApiError } from "@nurseconnect/common";
 
 /**
  * Signs the access token. The payload deliberately carries only an id and a

@@ -1,5 +1,5 @@
 import Application from "./applications.model.js";
-import ApiError from "../../utils/ApiError.js";
+import { ApiError } from "@nurseconnect/common";
 
 const NURSE_FIELDS = "name email phone image about experience softskill verified";
 

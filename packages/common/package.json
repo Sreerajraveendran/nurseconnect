@@ -1,0 +1,16 @@
+{
+  "name": "@nurseconnect/common",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Shared framework code for NurseConnect services (errors, validation, auth roles, logging)",
+  "license": "ISC",
+  "type": "module",
+  "main": "src/index.js",
+  "exports": {
+    ".": "./src/index.js"
+  },
+  "dependencies": {
+    "sanitize-html": "^2.14.0",
+    "zod": "^3.24.3"
+  }
+}

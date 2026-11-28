@@ -37,3 +37,6 @@ coverage/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# Test run artefacts
+Backend/test-uploads/

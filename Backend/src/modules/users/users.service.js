@@ -1,5 +1,5 @@
 import User from "./users.model.js";
-import ApiError from "../../utils/ApiError.js";
+import { ApiError } from "@nurseconnect/common";
 import { signAccessToken } from "../../utils/token.js";
 
 const UPDATABLE_FIELDS = ["name", "email", "number", "location", "address", "image"];

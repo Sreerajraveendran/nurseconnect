@@ -1,5 +1,5 @@
 import Review from "./reviews.model.js";
-import ApiError from "../../utils/ApiError.js";
+import { ApiError } from "@nurseconnect/common";
 
 export async function create({ user, nurse, rating, review }) {
   const existing = await Review.findOne({ user, nurse });

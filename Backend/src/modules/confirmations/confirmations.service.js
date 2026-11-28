@@ -1,6 +1,5 @@
 import Confirmation from "./confirmations.model.js";
-import ApiError from "../../utils/ApiError.js";
-import pick from "../../utils/pick.js";
+import { ApiError, pick } from "@nurseconnect/common";
 
 const DEEP_POPULATE = {
   path: "notificationdata",

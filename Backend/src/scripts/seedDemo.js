@@ -11,14 +11,13 @@
  *
  * Refuses to run against NODE_ENV=production - these are published credentials.
  */
-import fs from "node:fs";
-import path from "node:path";
 import mongoose from "mongoose";
 
 import env from "../config/env.js";
-import logger from "../config/logger.js";
+import { logger, ROLES } from "@nurseconnect/common";
 import { connectDatabase, disconnectDatabase } from "../config/db.js";
-import { ROLES } from "../middleware/authorize.js";
+import { publicPath } from "../middleware/upload.js";
+import storage from "../config/storage.js";
 
 import User from "../modules/users/users.model.js";
 import Nurse from "../modules/nurses/nurses.model.js";
@@ -37,7 +36,27 @@ const DEMO_PASSWORD = "Demo@12345";
 const emailFor = (handle) => `${handle}@${DEMO_DOMAIN}`;
 const demoEmail = new RegExp(`@${DEMO_DOMAIN.replace(/\./g, "\\.")}$`, "i");
 
-const UPLOAD_ROOT = path.resolve(process.cwd(), env.UPLOAD_DIR);
+/**
+ * Generated media, written to storage (disk or S3) in one batch after the
+ * records are built - keeps the many synchronous call sites below unchanged.
+ */
+const pendingMedia = new Map();
+
+function queueMedia(filename, svg) {
+  pendingMedia.set(filename, svg);
+  return filename;
+}
+
+async function flushMedia() {
+  await Promise.all(
+    [...pendingMedia].map(([key, svg]) =>
+      storage.putObject(key, Buffer.from(svg, "utf8"), "image/svg+xml"),
+    ),
+  );
+  const count = pendingMedia.size;
+  pendingMedia.clear();
+  return count;
+}
 
 // ---------------------------------------------------------------- avatars
 
@@ -65,9 +84,7 @@ function writeAvatar(slug, label, colorIndex) {
         font-weight="600" fill="#ffffff">${initials}</text>
 </svg>`;
 
-  const filename = `demo-${slug}.svg`;
-  fs.writeFileSync(path.join(UPLOAD_ROOT, filename), svg, "utf8");
-  return filename;
+  return queueMedia(`demo-${slug}.svg`, svg);
 }
 
 function writeCertificate(slug, title, holder) {
@@ -81,9 +98,7 @@ function writeCertificate(slug, title, holder) {
   <text x="450" y="560" text-anchor="middle" font-family="Georgia, serif" font-size="16" fill="#94a3b8">SAMPLE - seeded demo data, not a real certificate</text>
 </svg>`;
 
-  const filename = `demo-${slug}.svg`;
-  fs.writeFileSync(path.join(UPLOAD_ROOT, filename), svg, "utf8");
-  return filename;
+  return queueMedia(`demo-${slug}.svg`, svg);
 }
 
 // ------------------------------------------------------------------ clean
@@ -137,12 +152,10 @@ async function clean() {
 
   // Generated media is regenerated on every run.
   let files = 0;
-  if (fs.existsSync(UPLOAD_ROOT)) {
-    for (const file of fs.readdirSync(UPLOAD_ROOT)) {
-      if (file.startsWith("demo-") && file.endsWith(".svg")) {
-        fs.unlinkSync(path.join(UPLOAD_ROOT, file));
-        files += 1;
-      }
+  for (const key of await storage.listKeys("demo-")) {
+    if (key.endsWith(".svg")) {
+      await storage.removeObject(key);
+      files += 1;
     }
   }
   removed.mediaFiles = files;
@@ -284,7 +297,7 @@ async function seed() {
       location: spec.location,
       address: spec.address,
       // Recruiter images are stored rooted; the frontend renders `${BASE}${image}`.
-      image: `/${env.UPLOAD_DIR}/${image}`,
+      image: publicPath(image),
       verify: true,
     });
   }
@@ -570,7 +583,7 @@ async function main() {
   }
 
   await connectDatabase();
-  fs.mkdirSync(UPLOAD_ROOT, { recursive: true });
+  await storage.init();
 
   const removed = await clean();
   const removedTotal = Object.values(removed).reduce((sum, n) => sum + n, 0);
@@ -585,6 +598,7 @@ async function main() {
   }
 
   const { created } = await seed();
+  created.mediaFiles = await flushMedia();
 
   const accountRows = [
     ["admin", emailFor("admin"), "Platform Admin"],

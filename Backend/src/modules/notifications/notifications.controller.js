@@ -1,4 +1,4 @@
-import asyncHandler from "../../utils/asyncHandler.js";
+import { asyncHandler } from "@nurseconnect/common";
 import * as notificationsService from "./notifications.service.js";
 
 export const create = asyncHandler(async (req, res) => {

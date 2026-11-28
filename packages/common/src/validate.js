@@ -1,16 +1,17 @@
-import mongoose from "mongoose";
 import { z } from "zod";
-import ApiError from "../utils/ApiError.js";
+import ApiError from "./ApiError.js";
 
 /**
  * Reusable zod primitive for Mongo ids, so "not a valid ObjectId" is a 400 from
  * the validation layer rather than a 500 from a cast error inside Mongoose.
+ *
+ * A plain 24-hex check keeps this package free of a mongoose dependency. (It is
+ * slightly stricter than ObjectId.isValid, which also accepts any 12-character
+ * string - never a real id in this API.)
  */
 export const objectId = z
   .string()
-  .refine((value) => mongoose.Types.ObjectId.isValid(value), {
-    message: "Must be a valid id",
-  });
+  .regex(/^[0-9a-fA-F]{24}$/, "Must be a valid id");
 
 /**
  * Validates and *replaces* the named request segments with their parsed

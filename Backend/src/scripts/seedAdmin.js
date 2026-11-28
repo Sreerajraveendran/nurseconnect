@@ -8,10 +8,9 @@
  *   ADMIN_EMAIL=you@example.com ADMIN_PASSWORD=... npm run seed:admin -w backend
  */
 import env from "../config/env.js";
-import logger from "../config/logger.js";
+import { logger, ROLES } from "@nurseconnect/common";
 import { connectDatabase, disconnectDatabase } from "../config/db.js";
 import User from "../modules/users/users.model.js";
-import { ROLES } from "../middleware/authorize.js";
 
 async function seedAdmin() {
   if (!env.ADMIN_EMAIL || !env.ADMIN_PASSWORD) {

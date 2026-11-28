@@ -1,8 +1,6 @@
-import asyncHandler from "../../utils/asyncHandler.js";
-import ApiError from "../../utils/ApiError.js";
+import { asyncHandler, ApiError, ROLES } from "@nurseconnect/common";
 import { publicPath } from "../../middleware/upload.js";
 import * as usersService from "./users.service.js";
-import { ROLES } from "../../middleware/authorize.js";
 
 export const register = asyncHandler(async (req, res) => {
   if (!req.file) throw ApiError.badRequest("A profile image is required");

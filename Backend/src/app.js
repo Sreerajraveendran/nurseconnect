@@ -2,11 +2,12 @@ import express from "express";
 import cors from "cors";
 import helmet from "helmet";
 import env from "./config/env.js";
-import logger from "./config/logger.js";
+import { logger } from "@nurseconnect/common";
 import routes from "./routes.js";
 import { apiLimiter } from "./middleware/rateLimit.js";
 import { errorHandler, notFoundHandler } from "./middleware/error.js";
-import { UPLOAD_ROOT } from "./middleware/upload.js";
+import { UPLOAD_URL_PREFIX } from "./middleware/upload.js";
+import storage from "./config/storage.js";
 
 /**
  * Builds the Express application. Kept separate from server.js so the app can
@@ -56,16 +57,8 @@ export function createApp() {
     res.status(200).json({ status: "ok", uptime: process.uptime() });
   });
 
-  app.use(
-    `/${env.UPLOAD_DIR}`,
-    express.static(UPLOAD_ROOT, {
-      // Never let an uploaded file be interpreted as a script by the browser.
-      setHeaders: (res) => {
-        res.setHeader("X-Content-Type-Options", "nosniff");
-        res.setHeader("Content-Disposition", "inline");
-      },
-    }),
-  );
+  // Uploaded files, from local disk or the object store (see config/storage.js).
+  app.use(UPLOAD_URL_PREFIX, storage.serve());
 
   app.use(routes);
 

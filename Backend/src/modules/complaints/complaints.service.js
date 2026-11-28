@@ -1,5 +1,5 @@
 import Complaint from "./complaints.model.js";
-import ApiError from "../../utils/ApiError.js";
+import { ApiError } from "@nurseconnect/common";
 
 export function create(data) {
   return Complaint.create(data);

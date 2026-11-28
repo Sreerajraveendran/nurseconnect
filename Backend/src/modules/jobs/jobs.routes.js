@@ -1,7 +1,6 @@
 import { Router } from "express";
 import authenticate from "../../middleware/authenticate.js";
-import { authorize, ROLES } from "../../middleware/authorize.js";
-import validate from "../../middleware/validate.js";
+import { authorize, ROLES, validate } from "@nurseconnect/common";
 import * as controller from "./jobs.controller.js";
 import { blockSchema, createJobSchema, hideSchema, idParam } from "./jobs.validation.js";
 

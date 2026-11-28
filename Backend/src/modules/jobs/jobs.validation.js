@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { objectId } from "../../middleware/validate.js";
+import { objectId } from "@nurseconnect/common";
 
 export const idParam = z.object({ id: objectId });
 

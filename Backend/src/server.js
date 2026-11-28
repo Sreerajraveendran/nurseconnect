@@ -1,6 +1,8 @@
 import env from "./config/env.js";
-import logger from "./config/logger.js";
+import { logger } from "@nurseconnect/common";
 import { connectDatabase, disconnectDatabase } from "./config/db.js";
+import { connectRedis, disconnectRedis } from "./config/redis.js";
+import storage from "./config/storage.js";
 import { createApp } from "./app.js";
 
 /**
@@ -10,6 +12,9 @@ import { createApp } from "./app.js";
  */
 async function start() {
   await connectDatabase();
+  await connectRedis();
+  await storage.init();
+  logger.info(`Upload storage: ${storage.name}`);
 
   const app = createApp();
   const server = app.listen(env.PORT, () => {
@@ -33,7 +38,7 @@ async function start() {
         process.exit(1);
       }
       try {
-        await disconnectDatabase();
+        await Promise.all([disconnectDatabase(), disconnectRedis()]);
         process.exit(0);
       } catch (dbError) {
         logger.error("Error closing database connection", dbError);

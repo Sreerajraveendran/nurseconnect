@@ -1,5 +1,5 @@
 import Notification from "./notifications.model.js";
-import ApiError from "../../utils/ApiError.js";
+import { ApiError } from "@nurseconnect/common";
 
 /**
  * Notifications hang off an application, which in turn references the job and

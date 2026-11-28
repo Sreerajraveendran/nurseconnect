@@ -1,7 +1,6 @@
 import nodemailer from "nodemailer";
 import env from "../../config/env.js";
-import logger from "../../config/logger.js";
-import ApiError from "../../utils/ApiError.js";
+import { logger, ApiError } from "@nurseconnect/common";
 
 const transporter = nodemailer.createTransport({
   service: "gmail",

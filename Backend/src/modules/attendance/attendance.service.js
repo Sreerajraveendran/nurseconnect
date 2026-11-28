@@ -1,5 +1,5 @@
 import Attendance from "./attendance.model.js";
-import ApiError from "../../utils/ApiError.js";
+import { ApiError } from "@nurseconnect/common";
 
 /**
  * Attendance -> Notification -> Application -> (Job -> Recruiter, Nurse).

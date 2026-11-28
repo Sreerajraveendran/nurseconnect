@@ -1,5 +1,4 @@
-import asyncHandler from "../../utils/asyncHandler.js";
-import { ROLES } from "../../middleware/authorize.js";
+import { asyncHandler, ROLES } from "@nurseconnect/common";
 import * as jobsService from "./jobs.service.js";
 
 export const listAll = asyncHandler(async (_req, res) => {
