@@ -1,29 +1,33 @@
 import Application from "./applications.model.js";
-import { ApiError } from "@nurseconnect/common";
+// Registers the Job model that applications populate locally.
+import "../jobs/jobs.model.js";
+import { ApiError, attachRefs } from "@nurseconnect/common";
+import { nursesById, usersById } from "../../clients/identity.js";
 
 const NURSE_FIELDS = "name email phone image about experience softskill verified";
+
+/** The applicant, from the identity service, in place of populate("nurse"). */
+const APPLICANT = { path: "nurse", select: NURSE_FIELDS, load: nursesById };
 
 export async function apply({ nurseId, jobId }) {
   const existing = await Application.findOne({ nurse: nurseId, job: jobId });
   if (existing) throw ApiError.conflict("You have already applied to this job");
 
   const application = await Application.create({ nurse: nurseId, job: jobId });
-  await application.populate([{ path: "nurse", select: NURSE_FIELDS }, { path: "job" }]);
-  return application;
+  // The job is in this service's database; the nurse is not.
+  await application.populate("job");
+  const [withNurse] = await attachRefs([application], [APPLICANT]);
+  return withNurse;
 }
 
-export function listAll() {
-  return Application.find({})
-    .populate("nurse", NURSE_FIELDS)
-    .populate("job")
-    .sort({ appliedAt: -1 });
+export async function listAll() {
+  const applications = await Application.find({}).populate("job").sort({ appliedAt: -1 });
+  return attachRefs(applications, [APPLICANT]);
 }
 
-export function listByNurse(nurseId) {
-  return Application.find({ nurse: nurseId })
-    .populate("nurse", NURSE_FIELDS)
-    .populate("job")
-    .sort({ appliedAt: -1 });
+export async function listByNurse(nurseId) {
+  const applications = await Application.find({ nurse: nurseId }).populate("job").sort({ appliedAt: -1 });
+  return attachRefs(applications, [APPLICANT]);
 }
 
 /** Per-job application counts joined with job details, for the dashboard charts. */
@@ -91,13 +95,20 @@ export async function findJobOwner(applicationId) {
 const SHIFT_JOB_RECRUITER_FIELDS = "name email image location";
 const SHIFT_NURSE_FIELDS = "name email phone image verified stripeAccountId";
 
-export function findWithDetails({ ids = [], nurseIds = [] }) {
+export async function findWithDetails({ ids = [], nurseIds = [] }) {
   const or = [];
   if (ids.length) or.push({ _id: { $in: ids } });
   if (nurseIds.length) or.push({ nurse: { $in: nurseIds } });
   if (!or.length) return [];
-  return Application.find({ $or: or })
-    .populate({ path: "job", populate: { path: "user", select: SHIFT_JOB_RECRUITER_FIELDS } })
-    .populate("nurse", SHIFT_NURSE_FIELDS)
-    .lean();
+
+  const applications = await Application.find({ $or: or }).populate("job").lean();
+  // attachRefs fills the plain objects in place: recruiter inside each job,
+  // then the nurse on each application.
+  await attachRefs(
+    applications.map((application) => application.job).filter(Boolean),
+    [{ path: "user", select: SHIFT_JOB_RECRUITER_FIELDS, load: usersById }],
+  );
+  return attachRefs(applications, [
+    { path: "nurse", select: SHIFT_NURSE_FIELDS, load: nursesById },
+  ]);
 }

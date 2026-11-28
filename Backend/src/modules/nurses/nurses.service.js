@@ -122,10 +122,13 @@ export async function attachStripeAccount(id, stripeAccountId) {
 }
 
 /**
- * Fields other services may read about a nurse. `createdAt` is the join date:
- * the experience certificate states the tenure "from <joined> to <requested>".
+ * Fields other services may read about a nurse; each consumer trims this to
+ * what it shows. `createdAt` is the join date: the experience certificate
+ * states the tenure "from <joined> to <requested>". `about`/`softskill` are
+ * shown on applications, `stripeAccountId` on attendance.
  */
-export const PUBLIC_PROFILE_FIELDS = "name email phone image verified experience createdAt";
+export const PUBLIC_PROFILE_FIELDS =
+  "name email phone image verified experience createdAt about softskill stripeAccountId";
 
 /** Batch read for other services (via /internal). Never includes the hash. */
 export function findPublicProfiles({ ids = [], emails = [] }) {

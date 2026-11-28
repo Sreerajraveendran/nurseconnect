@@ -81,8 +81,11 @@ export function countByRole(role) {
   return User.countDocuments({ role });
 }
 
-/** Fields other services may read about a recruiter, hospital or admin. */
-export const PUBLIC_PROFILE_FIELDS = "name email image role";
+/**
+ * Fields other services may read about a recruiter, hospital or admin. Each
+ * consumer trims this to what it shows (the job board shows the most).
+ */
+export const PUBLIC_PROFILE_FIELDS = "name email image role location address number";
 
 /** Batch read for other services (via /internal). Never includes the hash. */
 export function findPublicProfiles({ ids = [], emails = [] }) {

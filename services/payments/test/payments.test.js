@@ -16,7 +16,7 @@ import {
   useServices,
 } from "./helpers.js";
 
-const { api, monolithApi } = useServices();
+const { api, monolithApi, paymentsApi } = useServices();
 
 /** Builds hospital + nurse + job + application on the monolith. */
 async function hiredNurse() {
@@ -119,6 +119,6 @@ describe("/payment - shift payments", () => {
   it("requires a valid token", async () => {
     expect((await api().get("/payment/paymentHistory")).status).toBe(401);
     expect((await api().get("/healthz")).body.status).toBe("ok");
-    expect((await api().get("/job/alljobs")).status).toBe(404); // not this service's route
+    expect((await paymentsApi().get("/job/alljobs")).status).toBe(404); // not this service's route
   });
 });

@@ -14,7 +14,7 @@ const redis = new RedisMock();
 setRedis(redis);
 afterAll(() => setRedis(null));
 
-const { api, shiftsApi, stopMonolith } = useServices();
+const { api, shiftsApi, stopJobs } = useServices();
 
 describe("blocked accounts", () => {
   it("are refused by shifts as soon as identity blocks them", async () => {
@@ -51,7 +51,7 @@ describe("migrateFromMonolith", () => {
 });
 
 describe("jobs module unavailable", () => {
-  // Kept last: it stops the monolith.
+  // Kept last: it stops the jobs service.
   it("answers 503 on lists that need application details", async () => {
     const hospital = await registerRecruiter(api, "hospital");
     const nurse = await registerNurse(api);
@@ -61,7 +61,7 @@ describe("jobs module unavailable", () => {
       .post("/notifications/createNotification").set(bearer(hospital.token))
       .send({ notificationdata: application._id, description: "x", otp: 111111, date: "2026-12-15" });
 
-    await stopMonolith();
+    await stopJobs();
 
     const list = await shiftsApi().get("/notifications/getnotifications").set(bearer(hospital.token));
     expect(list.status).toBe(503);

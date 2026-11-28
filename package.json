@@ -11,15 +11,17 @@
     "services/trust",
     "services/payments",
     "services/shifts",
+    "services/jobs",
     "Frontend"
   ],
   "engines": {
     "node": ">=20"
   },
   "scripts": {
-    "dev": "concurrently -n gw,api,trust,pay,shifts,web -c gray,cyan,yellow,green,blue,magenta \"npm:dev:gateway\" \"npm:dev:api\" \"npm:dev:trust\" \"npm:dev:payments\" \"npm:dev:shifts\" \"npm:dev:web\"",
+    "dev": "concurrently -n gw,api,jobs,trust,pay,shifts,web -c gray,cyan,white,yellow,green,blue,magenta \"npm:dev:gateway\" \"npm:dev:api\" \"npm:dev:jobs\" \"npm:dev:trust\" \"npm:dev:payments\" \"npm:dev:shifts\" \"npm:dev:web\"",
     "dev:gateway": "node scripts/dev-gateway.mjs",
     "dev:api": "cross-env PORT=5001 npm run dev --workspace=backend",
+    "dev:jobs": "cross-env PORT=5005 npm run dev --workspace=jobs",
     "dev:trust": "cross-env PORT=5002 npm run dev --workspace=trust",
     "dev:payments": "cross-env PORT=5003 npm run dev --workspace=payments",
     "dev:shifts": "cross-env PORT=5004 npm run dev --workspace=shifts",
@@ -28,8 +30,8 @@
     "start": "npm run start --workspace=backend",
     "lint": "npm run lint --workspaces --if-present",
     "seed:admin": "npm run seed:admin --workspace=backend",
-    "seed:demo": "npm run seed:demo --workspace=trust -- --clean && npm run seed:demo --workspace=payments -- --clean && npm run seed:demo --workspace=shifts -- --clean && npm run seed:demo --workspace=backend && npm run seed:demo --workspace=trust && npm run seed:demo --workspace=payments && npm run seed:demo --workspace=shifts",
-    "test": "npm run test --workspace=backend && npm run test --workspace=trust && npm run test --workspace=payments && npm run test --workspace=shifts"
+    "seed:demo": "npm run seed:demo --workspace=trust -- --clean && npm run seed:demo --workspace=payments -- --clean && npm run seed:demo --workspace=shifts -- --clean && npm run seed:demo --workspace=jobs -- --clean && npm run seed:demo --workspace=backend && npm run seed:demo --workspace=jobs && npm run seed:demo --workspace=trust && npm run seed:demo --workspace=payments && npm run seed:demo --workspace=shifts",
+    "test": "npm run test --workspace=backend && npm run test --workspace=jobs && npm run test --workspace=trust && npm run test --workspace=payments && npm run test --workspace=shifts"
   },
   "devDependencies": {
     "concurrently": "^9.1.2",

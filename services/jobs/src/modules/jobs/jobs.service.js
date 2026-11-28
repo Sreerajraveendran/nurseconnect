@@ -1,5 +1,6 @@
 import Job from "./jobs.model.js";
-import { ApiError, sanitizeRichText } from "@nurseconnect/common";
+import { ApiError, attachRefs, sanitizeRichText } from "@nurseconnect/common";
+import { usersById } from "../../clients/identity.js";
 
 /**
  * Recruiter details are joined for the job cards, but only the fields the UI
@@ -8,14 +9,19 @@ import { ApiError, sanitizeRichText } from "@nurseconnect/common";
  */
 const RECRUITER_FIELDS = "name email image location address number role";
 
-export function listAll() {
-  return Job.find({}).populate("user", RECRUITER_FIELDS).sort({ createdAt: -1 });
+/** The recruiter, from the identity service, in place of populate("user"). */
+const RECRUITER = { path: "user", select: RECRUITER_FIELDS, load: usersById };
+
+export async function listAll() {
+  const jobs = await Job.find({}).sort({ createdAt: -1 });
+  return attachRefs(jobs, [RECRUITER]);
 }
 
 export async function findById(id) {
-  const job = await Job.findById(id).populate("user", RECRUITER_FIELDS);
+  const job = await Job.findById(id);
   if (!job) throw ApiError.notFound("Job not found");
-  return job;
+  const [withRecruiter] = await attachRefs([job], [RECRUITER]);
+  return withRecruiter;
 }
 
 /** `ownerId` comes from the authenticated principal, never the request body. */

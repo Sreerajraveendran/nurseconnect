@@ -9,7 +9,8 @@ The backend is being split into microservices, one service per phase (see
 
 | Workspace         | What it is                                                      | Dev URL                 |
 | ----------------- | --------------------------------------------------------------- | ----------------------- |
-| `Backend/`        | The monolith (identity, jobs), shrinking each phase             | behind the gateway      |
+| `Backend/`        | The monolith - now only identity (accounts, login, OTP)         | behind the gateway      |
+| `services/jobs/`  | Jobs service: job postings and applications                     | behind the gateway      |
 | `services/trust/` | Trust service: reviews, complaints, experience certificates     | behind the gateway      |
 | `services/payments/` | Payments service: shift payments, Stripe Connect payouts     | behind the gateway      |
 | `services/shifts/` | Shifts service: shift offers (OTP), confirmations, attendance  | behind the gateway      |
@@ -34,6 +35,7 @@ cp Backend/.env.example Backend/.env
 cp services/trust/.env.example services/trust/.env
 cp services/payments/.env.example services/payments/.env
 cp services/shifts/.env.example services/shifts/.env
+cp services/jobs/.env.example services/jobs/.env
 cp Frontend/.env.example Frontend/.env
 #    then fill in Backend/.env - see "Configuration" below - and copy its
 #    JWT_SECRET and INTERNAL_API_TOKEN into each service .env file; the
@@ -46,7 +48,7 @@ ADMIN_EMAIL=you@example.com ADMIN_PASSWORD=choose-a-strong-one npm run seed:admi
 npm run seed:demo
 
 # 5. Run everything: dev gateway (:5000), monolith (:5001), trust (:5002),
-#    payments (:5003), shifts (:5004), web
+#    payments (:5003), shifts (:5004), jobs (:5005), web
 npm run dev
 ```
 
@@ -84,6 +86,7 @@ seeding again, so it can be re-run freely without touching real records. Pass
 | `npm run dev:trust`   | Trust service only, on :5002                        |
 | `npm run dev:payments`| Payments service only, on :5003                     |
 | `npm run dev:shifts`  | Shifts service only, on :5004                       |
+| `npm run dev:jobs`    | Jobs service only, on :5005                         |
 | `npm run dev:web`     | Web only                                            |
 | `npm run build`       | Production build of the frontend                    |
 | `npm start`           | Runs the API in production mode                     |
@@ -93,12 +96,12 @@ seeding again, so it can be re-run freely without touching real records. Pass
 
 ### Tests
 
-`npm test` runs each workspace's suite: [`Backend/test/`](Backend/test/),
-[`services/trust/test/`](services/trust/test/),
-[`services/payments/test/`](services/payments/test/) and
-[`services/shifts/test/`](services/shifts/test/). The service tests boot
-the service *and* the monolith in one process, talking over real HTTP exactly
-as in production. Both use
+`npm test` runs each workspace's suite: [`Backend/test/`](Backend/test/) and
+every `services/*/test/`. Service suites use the shared harness
+[`test-support/system.js`](test-support/system.js), which boots the service
+together with the services it calls, in one process, wired over real HTTP
+exactly as in production, behind a test-side gateway that routes each path
+to its owner. Both use
 Vitest and supertest. Each file starts its own in-memory MongoDB (downloaded on
 the first run), and Stripe and SMTP are replaced by in-memory fakes, so no
 services or credentials are needed. The suite pins the status codes and response
@@ -108,12 +111,13 @@ paths are covered with `ioredis-mock` and `aws-sdk-client-mock`.
 
 ## Running with Docker
 
-The stack runs as nine containers. No local Node or MongoDB install is needed.
+The stack runs as ten containers. No local Node or MongoDB install is needed.
 
 | Service       | Image                         | Role                                              |
 | ------------- | ----------------------------- | ------------------------------------------------- |
 | `gateway`     | nginx (unprivileged)          | The only public API port; routes by path prefix   |
-| `api`         | `Backend/Dockerfile`          | The monolith (identity, jobs)                     |
+| `api`         | `Backend/Dockerfile`          | The monolith - identity (accounts, login, OTP)    |
+| `jobs`        | `services/jobs/Dockerfile`    | Job postings, applications; DB `nc_jobs`          |
 | `trust`       | `services/trust/Dockerfile`   | Reviews, complaints, certificates; DB `nc_trust`  |
 | `payments`    | `services/payments/Dockerfile`| Payments, Stripe payouts; DB `nc_payments`        |
 | `shifts`      | `services/shifts/Dockerfile`  | Shift offers, confirmations, attendance; DB `nc_shifts` |
@@ -130,7 +134,9 @@ docker compose up --build
 docker compose exec -e NODE_ENV=development trust    npm run seed:demo -- --clean
 docker compose exec -e NODE_ENV=development payments npm run seed:demo -- --clean
 docker compose exec -e NODE_ENV=development shifts   npm run seed:demo -- --clean
+docker compose exec -e NODE_ENV=development jobs     npm run seed:demo -- --clean
 docker compose exec -e NODE_ENV=development api      npm run seed:demo
+docker compose exec -e NODE_ENV=development jobs     npm run seed:demo
 docker compose exec -e NODE_ENV=development trust    npm run seed:demo
 docker compose exec -e NODE_ENV=development payments npm run seed:demo
 docker compose exec -e NODE_ENV=development shifts   npm run seed:demo
@@ -148,6 +154,7 @@ at `http://localhost:5000`. The `api` container publishes no port of its own.
 | `docker compose exec trust npm run migrate:from-monolith` | One-off: copy reviews, complaints and certificates out of the monolith's database (safe to re-run) |
 | `docker compose exec payments npm run migrate:from-monolith` | One-off: copy payment records out of the monolith's database (safe to re-run) |
 | `docker compose exec shifts npm run migrate:from-monolith` | One-off: copy shift offers, confirmations and attendance out of the monolith's database (safe to re-run) |
+| `docker compose exec jobs npm run migrate:from-monolith` | One-off: copy job postings and applications out of the monolith's database (safe to re-run) |
 | `docker compose down`                  | Stop; database and uploads survive      |
 | `docker compose down -v`               | Stop and **delete** all data            |
 
@@ -197,7 +204,7 @@ The monolith is split one service at a time; the app works after every step.
 | 1     | `trust`    | `/ratings`, `/complaint`, `/certificate`         | done    |
 | 2     | `payments` | `/payment`, `/nursePay`                          | done    |
 | 3     | `shifts`   | `/notifications`, `/confirmation`, `/attendance` | done    |
-| 4     | `jobs`     | `/job`, `/api`                                   | planned |
+| 4     | `jobs`     | `/job`, `/api`                                   | done    |
 | 5     | `identity` | what remains: `/home`, `/nurse`, `/mail`, `/verif` | planned |
 
 How the services cooperate:
@@ -206,19 +213,18 @@ How the services cooperate:
   ([`nginx.conf`](services/gateway/nginx.conf); `npm run dev` uses
   [`scripts/dev-gateway.mjs`](scripts/dev-gateway.mjs)). Extracting a service
   changes one block there; the frontend's URLs never change.
-- **A database per service.** `trust` uses `nc_trust`, `payments`
-  `nc_payments`, `shifts` `nc_shifts`; none reads the monolith's `portal`
-  database.
+- **A database per service.** `jobs` uses `nc_jobs`, `trust` `nc_trust`,
+  `payments` `nc_payments`, `shifts` `nc_shifts`; none reads the monolith's
+  `portal` database.
 - **Stripe lives in one place.** Only the payments service holds the Stripe
   secret key. A nurse's Stripe Connect account id stays on the nurse record
   (the frontend reads it from `/nurse/me`); payments reads and writes it
   through the identity service's internal API.
 - **Data stays with its owner.** Services store only ids of other services'
   records and fetch the details in one batched internal call per request:
-  accounts from `POST /internal/accounts/lookup`, jobs from
-  `POST /internal/jobs/lookup`, applications (with job, recruiter and nurse)
-  from `POST /internal/applications/lookup` - the last two in the monolith
-  until jobs is extracted. `/internal`
+  accounts from identity's `POST /internal/accounts/lookup`; jobs and
+  applications (with job, recruiter and nurse) from the jobs service's
+  `POST /internal/jobs/lookup` and `POST /internal/applications/lookup`. `/internal`
   routes need the shared `INTERNAL_API_TOKEN` and are never exposed by the
   gateway.
 - **Shared login.** Every service verifies the identity service's JWT with the

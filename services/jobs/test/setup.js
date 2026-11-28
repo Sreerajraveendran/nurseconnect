@@ -1,0 +1,29 @@
+/**
+ * The jobs tests run the jobs service with the identity service (the
+ * monolith) over real HTTP - see test-support/system.js. Both read
+ * process.env at import, so every variable either needs is set here.
+ */
+import crypto from "node:crypto";
+import { vi } from "vitest";
+
+Object.assign(process.env, {
+  NODE_ENV: "test",
+  MONGODB_URI: "mongodb://placeholder/test", // tests use an in-memory server
+  JWT_SECRET: crypto.randomBytes(48).toString("hex"),
+  INTERNAL_API_TOKEN: crypto.randomBytes(32).toString("hex"),
+  IDENTITY_URL: "http://127.0.0.1:9", // replaced per run by the harness
+  CORS_ORIGINS: "http://localhost:5173",
+  REDIS_URL: "",
+  STORAGE_DRIVER: "disk",
+  UPLOAD_DIR: "test-uploads",
+  LOG_LEVEL: "error",
+  // Identity-side only:
+  JWT_EXPIRES_IN: "1h",
+  EMAIL_USER: "noreply@example.test",
+  EMAIL_PASS: "unused",
+  NUMVERIFY_ACCESS_KEY: "",
+});
+
+vi.mock("../../../Backend/src/modules/verification/mailer.js", () => ({
+  sendVerificationCode: async () => {},
+}));

@@ -9,9 +9,10 @@ const jobSchema = new mongoose.Schema(
     coordinates: { type: [Number], required: true },
     level: { type: String, required: true },
     salary: { type: Number, required: true },
+    // The recruiter who posted it - an identity-service account in another
+    // database, so no `ref`: details come from the identity client.
     user: {
       type: mongoose.Schema.Types.ObjectId,
-      ref: "User",
       required: true,
       index: true,
     },

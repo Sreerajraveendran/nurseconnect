@@ -1,10 +1,8 @@
 /**
- * Contract tests for job postings and applications. Shift offers,
- * confirmations and attendance moved to services/shifts; payments and
- * payouts to services/payments.
- *
- * The nested `populate` shapes asserted here are exactly what the service
- * split has to reproduce from snapshots instead of joins.
+ * Contract tests for /job and /api, now served by the jobs service. The test
+ * body is the monolith's, unchanged, run through the test-side gateway: the
+ * recruiter on a job and the nurse on an application now come from the
+ * identity service and must look exactly as populate() produced them.
  */
 import { describe, expect, it } from "vitest";
 import {
@@ -14,10 +12,10 @@ import {
   createJob,
   registerNurse,
   registerRecruiter,
-  useTestApp,
-} from "./helpers.js";
+} from "../../../Backend/test/helpers.js";
+import { useSystem } from "../../../test-support/system.js";
 
-const { api } = useTestApp();
+const { api } = useSystem(["jobs"]);
 
 describe("/job", () => {
   it("lets a hospital post; the board is public and populated with the recruiter", async () => {

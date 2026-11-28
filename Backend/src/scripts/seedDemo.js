@@ -21,8 +21,6 @@ import storage from "../config/storage.js";
 
 import User from "../modules/users/users.model.js";
 import Nurse from "../modules/nurses/nurses.model.js";
-import Job from "../modules/jobs/jobs.model.js";
-import Application from "../modules/applications/applications.model.js";
 
 const DEMO_DOMAIN = "demo.nurseconnect.test";
 const DEMO_PASSWORD = "Demo@12345";
@@ -107,26 +105,13 @@ async function clean() {
   const userIds = users.map((u) => u._id);
   const nurseIds = nurses.map((n) => n._id);
 
-  const jobs = await Job.find({ user: { $in: userIds } }).select("_id");
-  const jobIds = jobs.map((j) => j._id);
-
-  const applications = await Application.find({
-    $or: [{ job: { $in: jobIds } }, { nurse: { $in: nurseIds } }],
-  }).select("_id");
-  const applicationIds = applications.map((a) => a._id);
-
   const removed = {};
   const record = async (label, promise) => {
     removed[label] = (await promise).deletedCount ?? 0;
   };
 
-  // Shift offers, confirmations and attendance belong to the shifts service,
-  // whose own seeder cleans them up (before this one runs).
-  await record("applications", Application.deleteMany({ _id: { $in: applicationIds } }));
-  // Payments belong to the payments service, whose own seeder cleans them up.
-  // Reviews, complaints and certificate requests belong to the trust service,
-  // whose own seeder (services/trust) cleans them up.
-  await record("jobs", Job.deleteMany({ _id: { $in: jobIds } }));
+  // Jobs, applications, shift records, payments and trust records belong to
+  // their services, whose own seeders clean them up before this one runs.
   await record("nurses", Nurse.deleteMany({ _id: { $in: nurseIds } }));
   await record("users", User.deleteMany({ _id: { $in: userIds } }));
 
@@ -144,9 +129,6 @@ async function clean() {
 }
 
 // ------------------------------------------------------------------- seed
-
-/** Date offset helper: `days(-3)` is three days ago. */
-const days = (n) => new Date(Date.now() + n * 24 * 60 * 60 * 1000);
 
 const ACCOUNTS = {
   admin: {
@@ -320,115 +302,8 @@ async function seed() {
     await Nurse.collection.updateOne({ _id: nurses[handle]._id }, { $set: { createdAt: joined } });
   }
 
-  // --- job postings ------------------------------------------------------
-  const jobSpecs = [
-    {
-      owner: "stmary",
-      title: "ICU Staff Nurse - Night Shift",
-      category: "Critical Care",
-      level: "Senior Level",
-      salary: 2800,
-      location: "Kochi, Kerala",
-      coordinates: [9.9816, 76.2999],
-      date: days(3),
-      startingTime: "20:00",
-      endingTime: "08:00",
-      preferences: "Minimum 3 years ICU experience. Ventilator handling required.",
-      description:
-        "<p>We are looking for an experienced <strong>ICU staff nurse</strong> for night duty.</p>" +
-        "<ul><li>Monitor critical patients and ventilator support</li>" +
-        "<li>Administer medication per consultant instruction</li>" +
-        "<li>Maintain hourly charting</li></ul>",
-    },
-    {
-      owner: "stmary",
-      title: "Post-Operative Ward Nurse",
-      category: "Surgical",
-      level: "Intermediate Level",
-      salary: 2200,
-      location: "Kochi, Kerala",
-      coordinates: [9.9816, 76.2999],
-      date: days(5),
-      startingTime: "08:00",
-      endingTime: "16:00",
-      preferences: "Comfortable with wound dressing and drain management.",
-      description:
-        "<p>Day-shift cover for the post-operative recovery ward.</p>" +
-        "<ul><li>Wound dressing and drain care</li><li>Vitals monitoring</li>" +
-        "<li>Patient and family briefing</li></ul>",
-    },
-    {
-      owner: "cityclinic",
-      title: "Paediatric Nurse - Day Shift",
-      category: "Paediatrics",
-      level: "Intermediate Level",
-      salary: 2000,
-      location: "Thrissur, Kerala",
-      coordinates: [10.5276, 76.2144],
-      date: days(2),
-      startingTime: "09:00",
-      endingTime: "17:00",
-      preferences: "Experience with infants and toddlers preferred.",
-      description:
-        "<p>Paediatric OPD and ward support at our Thrissur clinic.</p>" +
-        "<ul><li>Immunisation support</li><li>Paediatric vitals and weight charting</li></ul>",
-    },
-    {
-      owner: "cityclinic",
-      title: "Home Care Nurse - Elderly Patient",
-      category: "Home Care",
-      level: "Beginner Level",
-      salary: 1600,
-      location: "Thrissur, Kerala",
-      coordinates: [10.5276, 76.2144],
-      date: days(7),
-      startingTime: "07:00",
-      endingTime: "19:00",
-      preferences: "Long-duration shift. Malayalam speaking preferred.",
-      description:
-        "<p>Twelve-hour home care assignment for an elderly patient recovering from a hip replacement.</p>" +
-        "<ul><li>Mobility assistance</li><li>Medication reminders</li><li>Daily progress notes</li></ul>",
-    },
-  ];
-
-  const jobs = [];
-  for (const spec of jobSpecs) {
-    const { owner, ...fields } = spec;
-    jobs.push(await Job.create({ ...fields, user: users[owner]._id }));
-  }
-  created.jobs = jobs.length;
-
-  // --- applications ------------------------------------------------------
-  const applicationSpecs = [
-    { job: 0, nurse: "asha", accepted: "Accepted", disabled: false },
-    { job: 0, nurse: "brian", accepted: "Rejected", disabled: true },
-    { job: 1, nurse: "chitra", accepted: "Pending", disabled: true },
-    { job: 2, nurse: "chitra", accepted: "Accepted", disabled: false },
-    { job: 2, nurse: "daniel", accepted: "Pending", disabled: true },
-    { job: 3, nurse: "brian", accepted: "Accepted", disabled: false },
-  ];
-
-  const applications = [];
-  for (const spec of applicationSpecs) {
-    applications.push(
-      await Application.create({
-        job: jobs[spec.job]._id,
-        nurse: nurses[spec.nurse]._id,
-        accepted: spec.accepted,
-        disabled: spec.disabled,
-        appliedAt: days(-2),
-      }),
-    );
-  }
-  created.applications = applications.length;
-
-  // Shift offers, confirmations and attendance for the accepted applications
-  // are seeded by the shifts service (services/shifts).
-
-  // Payment history is seeded by the payments service (services/payments).
-
-  // Reviews, complaints and certificate requests are seeded by the trust
-  // service (services/trust: npm run seed:demo) against these accounts.
+  // Job postings and applications are seeded by the jobs service
+  // (services/jobs); shift records, payments and trust records by theirs.
 
   return { created, users, nurses };
 }

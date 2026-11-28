@@ -7,9 +7,9 @@ const applicationSchema = new mongoose.Schema({
     required: true,
     index: true,
   },
+  // Identity-service account id (another database) - see jobs.model.js.
   nurse: {
     type: mongoose.Schema.Types.ObjectId,
-    ref: "Nurse",
     required: true,
     index: true,
   },
