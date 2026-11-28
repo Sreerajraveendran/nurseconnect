@@ -13,8 +13,9 @@ build/
 *.tsbuildinfo
 
 # User-uploaded content (runtime data, not source)
-Backend/uploads/*
-!Backend/uploads/.gitkeep
+# Every service writes uploads relative to its own folder with STORAGE_DRIVER=disk.
+services/*/uploads/*
+!services/identity/uploads/.gitkeep
 
 # Logs
 logs/
@@ -39,4 +40,4 @@ Thumbs.db
 desktop.ini
 
 # Test run artefacts
-Backend/test-uploads/
+**/test-uploads/

@@ -7,7 +7,7 @@ import { afterAll, beforeAll, beforeEach } from "vitest";
 import { createInternalClient } from "@nurseconnect/common";
 import { createApp as createTrustApp } from "../src/app.js";
 import { setIdentityClient } from "../src/clients/identity.js";
-import { createApp as createIdentityApp } from "../../../Backend/src/app.js";
+import { createApp as createIdentityApp } from "../../identity/src/app.js";
 
 export {
   PNG,
@@ -15,7 +15,7 @@ export {
   createAdmin,
   registerNurse,
   registerRecruiter,
-} from "../../../Backend/test/helpers.js";
+} from "../../identity/test/helpers.js";
 
 /**
  * Boots identity (listening on a random port) and trust (in-process), with

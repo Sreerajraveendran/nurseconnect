@@ -24,6 +24,6 @@ Object.assign(process.env, {
   NUMVERIFY_ACCESS_KEY: "",
 });
 
-vi.mock("../../../Backend/src/modules/verification/mailer.js", () => ({
+vi.mock("../../identity/src/modules/verification/mailer.js", () => ({
   sendVerificationCode: async () => {},
 }));

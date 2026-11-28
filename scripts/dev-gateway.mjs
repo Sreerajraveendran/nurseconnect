@@ -5,7 +5,7 @@
  * that owns it.
  *
  *   DEV_GATEWAY_PORT  (5000)                   where the browser connects
- *   API_URL           (http://localhost:5001)  the monolith / identity
+ *   IDENTITY_URL      (http://localhost:5001)  the identity service
  *   TRUST_URL         (http://localhost:5002)  the trust service
  *   PAYMENTS_URL      (http://localhost:5003)  the payments service
  *   SHIFTS_URL        (http://localhost:5004)  the shifts service
@@ -14,7 +14,7 @@
 import http from "node:http";
 
 const PORT = Number(process.env.DEV_GATEWAY_PORT ?? 5000);
-const API = new URL(process.env.API_URL ?? "http://localhost:5001");
+const IDENTITY = new URL(process.env.IDENTITY_URL ?? "http://localhost:5001");
 const TRUST = new URL(process.env.TRUST_URL ?? "http://localhost:5002");
 const PAYMENTS = new URL(process.env.PAYMENTS_URL ?? "http://localhost:5003");
 const SHIFTS = new URL(process.env.SHIFTS_URL ?? "http://localhost:5004");
@@ -38,7 +38,7 @@ function upstreamFor(path) {
   for (const [prefix, target] of ROUTES) {
     if (path === prefix || path.startsWith(`${prefix}/`) || path.startsWith(`${prefix}?`)) return target;
   }
-  return API;
+  return IDENTITY;
 }
 
 function sendJson(res, status, body) {
@@ -78,7 +78,7 @@ http
   })
   .listen(PORT, () => {
     console.log(
-      `dev gateway on http://localhost:${PORT} -> api ${API.origin}, trust ${TRUST.origin}, ` +
+      `dev gateway on http://localhost:${PORT} -> identity ${IDENTITY.origin}, trust ${TRUST.origin}, ` +
         `payments ${PAYMENTS.origin}, shifts ${SHIFTS.origin}, jobs ${JOBS.origin}`,
     );
   });

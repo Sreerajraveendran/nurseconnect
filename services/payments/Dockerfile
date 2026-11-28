@@ -9,7 +9,7 @@ WORKDIR /app
 
 # Every workspace manifest, so `npm ci` can resolve the lockfile.
 COPY package.json package-lock.json ./
-COPY Backend/package.json Backend/package.json
+COPY services/identity/package.json services/identity/package.json
 COPY Frontend/package.json Frontend/package.json
 COPY packages/common/package.json packages/common/package.json
 COPY services/trust/package.json services/trust/package.json

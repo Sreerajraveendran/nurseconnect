@@ -15,7 +15,7 @@ import User from "../modules/users/users.model.js";
 async function seedAdmin() {
   if (!env.ADMIN_EMAIL || !env.ADMIN_PASSWORD) {
     logger.error(
-      "ADMIN_EMAIL and ADMIN_PASSWORD must be set (in Backend/.env or inline) to seed an admin",
+      "ADMIN_EMAIL and ADMIN_PASSWORD must be set (in services/identity/.env or inline) to seed an admin",
     );
     process.exit(1);
   }

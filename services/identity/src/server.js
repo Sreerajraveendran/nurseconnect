@@ -7,7 +7,7 @@ import { syncBlockedAccounts } from "./modules/internal/blockedAccounts.js";
 import { createApp } from "./app.js";
 
 runService({
-  name: "API",
+  name: "Identity service",
   port: env.PORT,
   mode: env.NODE_ENV,
   async start() {

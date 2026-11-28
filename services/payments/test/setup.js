@@ -32,6 +32,6 @@ vi.mock("../src/config/stripe.js", async () => {
   return { default: fakeStripe };
 });
 
-vi.mock("../../../Backend/src/modules/verification/mailer.js", () => ({
+vi.mock("../../identity/src/modules/verification/mailer.js", () => ({
   sendVerificationCode: async () => {},
 }));

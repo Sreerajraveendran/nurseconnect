@@ -1,6 +1,6 @@
 /**
  * The trust tests run the trust service *together with* the identity service
- * (today: the monolith in Backend/), talking over real HTTP - the same
+ * (services/identity), talking over real HTTP - the same
  * contract they have in production. Both read process.env at import, so every
  * variable either needs is set here first.
  */
@@ -26,6 +26,6 @@ Object.assign(process.env, {
 });
 
 // The identity service's external dependencies, faked as in its own tests.
-vi.mock("../../../Backend/src/modules/verification/mailer.js", () => ({
+vi.mock("../../identity/src/modules/verification/mailer.js", () => ({
   sendVerificationCode: async () => {},
 }));

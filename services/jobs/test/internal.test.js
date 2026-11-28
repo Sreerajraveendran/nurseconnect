@@ -4,7 +4,7 @@
  * monolith in Phase 4, contracts unchanged).
  */
 import { describe, expect, it } from "vitest";
-import { bearer, createJob, registerNurse, registerRecruiter } from "../../../Backend/test/helpers.js";
+import { bearer, createJob, registerNurse, registerRecruiter } from "../../identity/test/helpers.js";
 import { useSystem } from "../../../test-support/system.js";
 
 const { api, app } = useSystem(["jobs"]);

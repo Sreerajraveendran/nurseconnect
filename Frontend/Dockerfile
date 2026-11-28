@@ -13,7 +13,7 @@ WORKDIR /app
 
 COPY package.json package-lock.json ./
 COPY Frontend/package.json Frontend/package.json
-COPY Backend/package.json Backend/package.json
+COPY services/identity/package.json services/identity/package.json
 COPY packages/common/package.json packages/common/package.json
 COPY services/trust/package.json services/trust/package.json
 COPY services/payments/package.json services/payments/package.json

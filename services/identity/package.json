@@ -1,7 +1,7 @@
 {
-  "name": "backend",
+  "name": "identity",
   "version": "1.0.0",
-  "description": "NurseConnect API",
+  "description": "NurseConnect identity service: recruiter, hospital, admin and nurse accounts, login, email OTP",
   "license": "ISC",
   "type": "module",
   "main": "src/server.js",

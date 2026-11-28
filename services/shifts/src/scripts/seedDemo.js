@@ -1,10 +1,10 @@
 /**
  * Seeds the shifts service's demo data - shift offers (with OTP),
- * confirmations and attendance - for the demo applications the monolith's
+ * confirmations and attendance - for the demo applications the jobs
  * seeder created. Nurses are found by email and their applications through
  * the internal APIs; this service never reads another service's database.
  *
- * Like the other service seeders, run with --clean before the monolith
+ * Like the other service seeders, run with --clean before identity
  * reseeds and again without it afterwards (`npm run seed:demo` at the root).
  */
 import mongoose from "mongoose";
@@ -21,7 +21,7 @@ const DEMO_DOMAIN = "demo.nurseconnect.test";
 const emailFor = (handle) => `${handle}@${DEMO_DOMAIN}`;
 const NURSES = ["asha", "brian", "chitra", "daniel"];
 
-/** The accepted demo applications, in the order the monolith seeded them. */
+/** The accepted demo applications, in the order the jobs seeder creates them. */
 const ACCEPTED = [
   { job: "ICU Staff Nurse - Night Shift", nurse: "asha" },
   { job: "Paediatric Nurse - Day Shift", nurse: "chitra" },
@@ -60,7 +60,7 @@ async function seed(nurses, applications) {
       (a) => a.job?.title === job && handleOf[String(a.nurse?._id)] === nurse && a.accepted === "Accepted",
     );
     if (!application) {
-      throw new Error(`Accepted demo application "${job}" / ${nurse} not found. Seed the monolith first.`);
+      throw new Error(`Accepted demo application "${job}" / ${nurse} not found. Seed the jobs service first.`);
     }
     return application;
   });

@@ -6,24 +6,24 @@
 #   docker compose exec -e NODE_ENV=development payments npm run seed:demo -- --clean
 #   docker compose exec -e NODE_ENV=development shifts   npm run seed:demo -- --clean
 #   docker compose exec -e NODE_ENV=development jobs     npm run seed:demo -- --clean
-#   docker compose exec -e NODE_ENV=development api      npm run seed:demo
+#   docker compose exec -e NODE_ENV=development identity npm run seed:demo
 #   docker compose exec -e NODE_ENV=development jobs     npm run seed:demo
 #   docker compose exec -e NODE_ENV=development trust    npm run seed:demo
 #   docker compose exec -e NODE_ENV=development payments npm run seed:demo
 #   docker compose exec -e NODE_ENV=development shifts   npm run seed:demo
-#   docker compose exec api npm run migrate:uploads  copy old disk uploads into the bucket
+#   docker compose exec identity npm run migrate:uploads  copy old disk uploads into the bucket
 #   docker compose down                stop (volumes survive)
 #   docker compose down -v             stop and delete all data
 #
 # Configuration comes from .env at the repo root - copy .env.docker.example.
 #
-# Request path:  browser -> gateway (:5000) -> api | jobs | trust | payments | shifts -> mongo / redis / objectstore
+# Request path:  browser -> gateway (:5000) -> identity | jobs | trust | payments | shifts -> mongo / redis / objectstore
 # The gateway is the only published API port. It routes by path prefix (see
 # services/gateway/nginx.conf), which is where services are switched in as
-# they are extracted from the monolith.
+# they were extracted from the monolith.
 #
-# Services so far:
-#   api       the monolith - identity: accounts, login, OTP (becomes `identity` in Phase 5)
+# Services (the monolith was split into these over Phases 1-5):
+#   identity  accounts, login, email OTP, /uploads (Phase 5); database portal
 #   trust     reviews, complaints, certificates (Phase 1); own database nc_trust
 #   payments  shift payments, Stripe Connect payouts (Phase 2); own database nc_payments
 #   shifts    shift offers (OTP), confirmations, attendance (Phase 3); own database nc_shifts
@@ -36,7 +36,7 @@ services:
     image: nginxinc/nginx-unprivileged:1.27-alpine
     restart: unless-stopped
     depends_on:
-      api:
+      identity:
         condition: service_started
       trust:
         condition: service_started
@@ -114,10 +114,10 @@ services:
       retries: 10
       start_period: 15s
 
-  api:
+  identity:
     build:
       context: .
-      dockerfile: Backend/Dockerfile
+      dockerfile: services/identity/Dockerfile
     restart: unless-stopped
     # The server drains in-flight requests on SIGTERM; give it room to finish.
     stop_grace_period: 20s
@@ -165,7 +165,7 @@ services:
       # Files uploaded before the move to object storage. Kept mounted so
       # `npm run migrate:uploads` can copy them into the bucket; also backs
       # STORAGE_DRIVER=disk. Can be dropped once migrated.
-      - uploads:/app/Backend/uploads
+      - uploads:/app/services/identity/uploads
 
   trust:
     build:
@@ -184,13 +184,13 @@ services:
     environment:
       NODE_ENV: production
       PORT: 5000
-      # Its own database. It never reads the monolith's (`portal`); account
+      # Its own database. It never reads identity's (`portal`); account
       # details come from IDENTITY_URL instead.
       MONGODB_URI: mongodb://mongo:27017/nc_trust
       REDIS_URL: redis://redis:6379
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required - see .env.docker.example}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173}
-      IDENTITY_URL: http://api:5000
+      IDENTITY_URL: http://identity:5000
       INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:?INTERNAL_API_TOKEN is required - see .env.docker.example}
       MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-5}
       LOG_LEVEL: ${LOG_LEVEL:-info}
@@ -220,7 +220,7 @@ services:
     environment:
       NODE_ENV: production
       PORT: 5000
-      # Its own database; never the monolith's `portal`.
+      # Its own database; never identity's `portal`.
       MONGODB_URI: mongodb://mongo:27017/nc_payments
       REDIS_URL: redis://redis:6379
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required - see .env.docker.example}
@@ -230,9 +230,9 @@ services:
       STRIPE_ONBOARDING_RETURN_URL: ${STRIPE_ONBOARDING_RETURN_URL:-http://localhost:5173/nursepay}
       STRIPE_ONBOARDING_REFRESH_URL: ${STRIPE_ONBOARDING_REFRESH_URL:-http://localhost:5173/nursepay}
       AGREEMENT_FEE_PAISE: ${AGREEMENT_FEE_PAISE:-50000}
-      # Accounts (and each nurse's Stripe account id) come from identity (still
-      # the monolith until Phase 5); job details from the jobs service.
-      IDENTITY_URL: http://api:5000
+      # Accounts (and each nurse's Stripe account id) come from identity; job
+      # details from the jobs service.
+      IDENTITY_URL: http://identity:5000
       JOBS_URL: http://jobs:5000
       INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:?INTERNAL_API_TOKEN is required - see .env.docker.example}
       LOG_LEVEL: ${LOG_LEVEL:-info}
@@ -254,15 +254,15 @@ services:
     environment:
       NODE_ENV: production
       PORT: 5000
-      # Its own database; never the monolith's `portal`.
+      # Its own database; never identity's `portal`.
       MONGODB_URI: mongodb://mongo:27017/nc_shifts
       REDIS_URL: redis://redis:6379
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required - see .env.docker.example}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173}
       # Applications (with job, recruiter, nurse) come from the jobs service;
-      # accounts from identity (demo seeder only; still the monolith).
+      # accounts from identity (demo seeder only).
       JOBS_URL: http://jobs:5000
-      IDENTITY_URL: http://api:5000
+      IDENTITY_URL: http://identity:5000
       INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:?INTERNAL_API_TOKEN is required - see .env.docker.example}
       LOG_LEVEL: ${LOG_LEVEL:-info}
       # Only for the one-off `npm run migrate:from-monolith`.
@@ -283,13 +283,13 @@ services:
     environment:
       NODE_ENV: production
       PORT: 5000
-      # Its own database; never the monolith's `portal`.
+      # Its own database; never identity's `portal`.
       MONGODB_URI: mongodb://mongo:27017/nc_jobs
       REDIS_URL: redis://redis:6379
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required - see .env.docker.example}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173}
-      # Recruiter and nurse details come from identity (still the monolith).
-      IDENTITY_URL: http://api:5000
+      # Recruiter and nurse details come from identity.
+      IDENTITY_URL: http://identity:5000
       # Also guards this service's /internal routes, which payments and shifts call.
       INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:?INTERNAL_API_TOKEN is required - see .env.docker.example}
       LOG_LEVEL: ${LOG_LEVEL:-info}

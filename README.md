@@ -4,12 +4,12 @@ A job portal connecting nurses with hospitals and recruiters: job postings and
 applications, shift attendance, Stripe payments and payouts, experience
 certificates, reviews and complaints, plus an admin console.
 
-The backend is being split into microservices, one service per phase (see
+The backend is a set of microservices behind one gateway (see
 [Microservices](#microservices)). Workspaces in this repository:
 
 | Workspace         | What it is                                                      | Dev URL                 |
 | ----------------- | --------------------------------------------------------------- | ----------------------- |
-| `Backend/`        | The monolith - now only identity (accounts, login, OTP)         | behind the gateway      |
+| `services/identity/` | Identity service: accounts, login, email OTP, uploads        | behind the gateway      |
 | `services/jobs/`  | Jobs service: job postings and applications                     | behind the gateway      |
 | `services/trust/` | Trust service: reviews, complaints, experience certificates     | behind the gateway      |
 | `services/payments/` | Payments service: shift payments, Stripe Connect payouts     | behind the gateway      |
@@ -27,17 +27,17 @@ The browser only ever talks to the gateway at `http://localhost:5000`.
 ## Getting started
 
 ```bash
-# 1. Install both workspaces from the repo root
+# 1. Install every workspace from the repo root
 npm install
 
 # 2. Create the env files
-cp Backend/.env.example Backend/.env
+cp services/identity/.env.example services/identity/.env
 cp services/trust/.env.example services/trust/.env
 cp services/payments/.env.example services/payments/.env
 cp services/shifts/.env.example services/shifts/.env
 cp services/jobs/.env.example services/jobs/.env
 cp Frontend/.env.example Frontend/.env
-#    then fill in Backend/.env - see "Configuration" below - and copy its
+#    then fill in services/identity/.env - see "Configuration" below - and copy its
 #    JWT_SECRET and INTERNAL_API_TOKEN into each service .env file; the
 #    Stripe keys go in services/payments/.env
 
@@ -47,7 +47,7 @@ ADMIN_EMAIL=you@example.com ADMIN_PASSWORD=choose-a-strong-one npm run seed:admi
 # 4. (optional) Seed demo accounts and data to click through
 npm run seed:demo
 
-# 5. Run everything: dev gateway (:5000), monolith (:5001), trust (:5002),
+# 5. Run everything: dev gateway (:5000), identity (:5001), trust (:5002),
 #    payments (:5003), shifts (:5004), jobs (:5005), web
 npm run dev
 ```
@@ -80,9 +80,9 @@ seeding again, so it can be re-run freely without touching real records. Pass
 
 | Command               | What it does                                        |
 | --------------------- | --------------------------------------------------- |
-| `npm run dev`         | Dev gateway, monolith, every service and web together |
+| `npm run dev`         | Dev gateway, every service and web together         |
 | `npm run dev:gateway` | Node stand-in for the nginx gateway, on :5000       |
-| `npm run dev:api`     | Monolith only, on :5001                             |
+| `npm run dev:identity`| Identity service only, on :5001                     |
 | `npm run dev:trust`   | Trust service only, on :5002                        |
 | `npm run dev:payments`| Payments service only, on :5003                     |
 | `npm run dev:shifts`  | Shifts service only, on :5004                       |
@@ -92,12 +92,11 @@ seeding again, so it can be re-run freely without touching real records. Pass
 | `npm start`           | Runs the API in production mode                     |
 | `npm run seed:admin`  | Creates or promotes the admin account               |
 | `npm run lint`        | Lints every workspace that defines a lint script    |
-| `npm test`            | Contract tests for the monolith and every service   |
+| `npm test`            | Contract tests for every service                    |
 
 ### Tests
 
-`npm test` runs each workspace's suite: [`Backend/test/`](Backend/test/) and
-every `services/*/test/`. Service suites use the shared harness
+`npm test` runs every `services/*/test/` suite. Service suites use the shared harness
 [`test-support/system.js`](test-support/system.js), which boots the service
 together with the services it calls, in one process, wired over real HTTP
 exactly as in production, behind a test-side gateway that routes each path
@@ -116,7 +115,7 @@ The stack runs as ten containers. No local Node or MongoDB install is needed.
 | Service       | Image                         | Role                                              |
 | ------------- | ----------------------------- | ------------------------------------------------- |
 | `gateway`     | nginx (unprivileged)          | The only public API port; routes by path prefix   |
-| `api`         | `Backend/Dockerfile`          | The monolith - identity (accounts, login, OTP)    |
+| `identity`    | `services/identity/Dockerfile`| Accounts, login, OTP, `/uploads`; DB `portal`     |
 | `jobs`        | `services/jobs/Dockerfile`    | Job postings, applications; DB `nc_jobs`          |
 | `trust`       | `services/trust/Dockerfile`   | Reviews, complaints, certificates; DB `nc_trust`  |
 | `payments`    | `services/payments/Dockerfile`| Payments, Stripe payouts; DB `nc_payments`        |
@@ -135,7 +134,7 @@ docker compose exec -e NODE_ENV=development trust    npm run seed:demo -- --clea
 docker compose exec -e NODE_ENV=development payments npm run seed:demo -- --clean
 docker compose exec -e NODE_ENV=development shifts   npm run seed:demo -- --clean
 docker compose exec -e NODE_ENV=development jobs     npm run seed:demo -- --clean
-docker compose exec -e NODE_ENV=development api      npm run seed:demo
+docker compose exec -e NODE_ENV=development identity npm run seed:demo
 docker compose exec -e NODE_ENV=development jobs     npm run seed:demo
 docker compose exec -e NODE_ENV=development trust    npm run seed:demo
 docker compose exec -e NODE_ENV=development payments npm run seed:demo
@@ -143,14 +142,14 @@ docker compose exec -e NODE_ENV=development shifts   npm run seed:demo
 ```
 
 The SPA is served at `http://localhost:5173` and the API, through the gateway,
-at `http://localhost:5000`. The `api` container publishes no port of its own.
+at `http://localhost:5000`. No service container publishes a port of its own.
 
 | Command                                | What it does                            |
 | -------------------------------------- | --------------------------------------- |
 | `docker compose up --build`            | Build and start everything              |
-| `docker compose logs -f api`           | Follow API logs                         |
-| `docker compose exec api sh`           | Shell into the API container            |
-| `docker compose exec api npm run migrate:uploads` | Copy pre-existing disk uploads into the bucket |
+| `docker compose logs -f identity`      | Follow one service's logs               |
+| `docker compose exec identity sh`      | Shell into a service container          |
+| `docker compose exec identity npm run migrate:uploads` | Copy pre-existing disk uploads into the bucket |
 | `docker compose exec trust npm run migrate:from-monolith` | One-off: copy reviews, complaints and certificates out of the monolith's database (safe to re-run) |
 | `docker compose exec payments npm run migrate:from-monolith` | One-off: copy payment records out of the monolith's database (safe to re-run) |
 | `docker compose exec shifts npm run migrate:from-monolith` | One-off: copy shift offers, confirmations and attendance out of the monolith's database (safe to re-run) |
@@ -168,19 +167,18 @@ MongoDB installed on the host. Seed it separately.
 into the bundle, so the API URL is fixed when the web image is built — changing
 it needs `docker compose up --build`, not a restart. It also has to be an address
 the *browser* can reach, which is why it is `http://localhost:5000` and not
-`http://api:5000`: the compose service name means nothing outside the network.
+`http://identity:5000`: a compose service name means nothing outside the network.
 
-**The gateway is where services get switched in.**
+**The gateway owns the public URLs.**
 [`services/gateway/nginx.conf`](services/gateway/nginx.conf) maps every public
-path prefix to the container that owns it. Today all of them point at `api`; as
-modules are extracted, one block at a time is pointed at the new service, and
-the frontend's URLs never change.
+path prefix to the container that owns it, so services can move or be added
+without the frontend's URLs changing.
 
 **Uploads live in the object store.** Files are stored in a private bucket and
-streamed back by the API at the same `/uploads/<file>` URLs as before. Files
+streamed back by the identity service at the same `/uploads/<file>` URLs as before. Files
 uploaded before this change sit in the `uploads` volume; run
 `npm run migrate:uploads` (above) once to copy them across. Setting
-`STORAGE_DRIVER=disk` goes back to the volume, for a single API instance only.
+`STORAGE_DRIVER=disk` goes back to the volume, for a single instance per service only.
 
 **Ports, CORS and the API URL move together.** Changing `WEB_PORT` means updating
 `CORS_ORIGINS` to match, or the API will reject every call from the SPA.
@@ -190,13 +188,14 @@ uploaded before this change sit in the `uploads` volume; run
 `-e NODE_ENV=development` override shown above. That friction is deliberate — the
 demo credentials are published in this README.
 
-Both images run as non-root (`node` and `nginx`), take all configuration at
-runtime, and define health checks. `docker compose ps` reports actual health, and
-the API drains in-flight requests on SIGTERM rather than being killed outright.
+Every image runs as non-root (`node` or `nginx`), takes all configuration at
+runtime, and defines a health check. `docker compose ps` reports actual health, and
+each service drains in-flight requests on SIGTERM rather than being killed outright.
 
 ## Microservices
 
-The monolith is split one service at a time; the app works after every step.
+The original monolith was split one service at a time; the app worked after
+every step.
 
 | Phase | Service    | Owns                                             | Status  |
 | ----- | ---------- | ------------------------------------------------ | ------- |
@@ -205,17 +204,16 @@ The monolith is split one service at a time; the app works after every step.
 | 2     | `payments` | `/payment`, `/nursePay`                          | done    |
 | 3     | `shifts`   | `/notifications`, `/confirmation`, `/attendance` | done    |
 | 4     | `jobs`     | `/job`, `/api`                                   | done    |
-| 5     | `identity` | what remains: `/home`, `/nurse`, `/mail`, `/verif` | planned |
+| 5     | `identity` | what remained: `/home`, `/nurse`, `/mail`, `/verif`, `/uploads` | done |
 
 How the services cooperate:
 
 - **One public entry point.** The gateway maps each path prefix to its owner
   ([`nginx.conf`](services/gateway/nginx.conf); `npm run dev` uses
-  [`scripts/dev-gateway.mjs`](scripts/dev-gateway.mjs)). Extracting a service
-  changes one block there; the frontend's URLs never change.
-- **A database per service.** `jobs` uses `nc_jobs`, `trust` `nc_trust`,
-  `payments` `nc_payments`, `shifts` `nc_shifts`; none reads the monolith's
-  `portal` database.
+  [`scripts/dev-gateway.mjs`](scripts/dev-gateway.mjs)).
+- **A database per service.** `identity` uses `portal` (the original
+  database, now holding only accounts), `jobs` `nc_jobs`, `trust` `nc_trust`,
+  `payments` `nc_payments`, `shifts` `nc_shifts`. No service reads another's.
 - **Stripe lives in one place.** Only the payments service holds the Stripe
   secret key. A nurse's Stripe Connect account id stays on the nurse record
   (the frontend reads it from `/nurse/me`); payments reads and writes it
@@ -239,42 +237,46 @@ How the services cooperate:
 
 ## Configuration
 
-All backend variables are declared and validated in
-[`Backend/src/config/env.js`](Backend/src/config/env.js). The process refuses to
-start with a readable report if any are missing or malformed, so configuration
-mistakes surface at boot rather than mid-request.
+Each service declares and validates its variables in its own
+`src/config/env.js` (shared ones come from `baseEnvSchema` in
+`@nurseconnect/common`). A service refuses to start with a readable report if
+any are missing or malformed, so configuration mistakes surface at boot rather
+than mid-request. Each `services/*/.env.example` lists them all.
 
-The required ones are `MONGODB_URI`, `JWT_SECRET` (32+ characters),
-`EMAIL_USER` and `EMAIL_PASS` (Stripe settings belong to the payments service). Everything else has a
-sensible default — see `Backend/.env.example` for the full list.
+Every service needs `MONGODB_URI` (its own database), the shared `JWT_SECRET`
+(32+ characters) and, except identity, the shared `INTERNAL_API_TOKEN` and the
+URLs of the services it calls. Identity also needs `EMAIL_USER` and
+`EMAIL_PASS`; payments needs the Stripe settings.
 
 Frontend variables must be prefixed `VITE_` to reach the bundle, and must never
 hold a secret: everything in `Frontend/.env` ships to the browser.
 
 ## Architecture
 
-### Backend
+### Services
 
 ```
-packages/common/   @nurseconnect/common - shared by every service: ApiError,
-                   asyncHandler, pick, sanitizeRichText, logger, ROLES/authorize,
-                   validate/objectId, error handler
-
-Backend/src/
-  config/       env validation, database, Redis, upload storage
-  middleware/   authenticate, authorize, validate, upload, rateLimit, error
+packages/common/     @nurseconnect/common - shared by every service: errors,
+                     validation, roles, logging, env loading, Redis, rate
+                     limits, upload storage, JWT auth, internal client,
+                     attachRefs, app scaffold and server bootstrap
+services/<name>/src/ every service has the same shape:
+  config/       env validation, database, Redis (and storage where used)
+  middleware/   authenticate, rateLimit (and upload where used)
+  clients/      internal clients for the services it calls
   modules/      one folder per domain, each with
                   <name>.model.js       Mongoose schema
                   <name>.service.js     business logic and data access
                   <name>.controller.js  HTTP in/out only
                   <name>.routes.js      paths, guards and validation
                   <name>.validation.js  zod schemas (where non-trivial)
-  utils/        token (JWT signing - moves to the identity service)
-  scripts/      seedAdmin, seedDemo, migrateUploadsToS3
-  routes.js     the single mount table for every module
+  scripts/      demo seeder, one-off data migration
+  routes.js     the service's mount table
   app.js        builds the Express app (importable by tests)
   server.js     boots the process, handles graceful shutdown
 ```
+
+Identity also has `utils/token.js` (the only JWT issuer) and `seedAdmin`.
 
 Requests flow `routes -> middleware -> controller -> service -> model`.
 Controllers never talk to Mongoose directly and services never touch `req`/`res`,
@@ -283,10 +285,9 @@ which keeps the business logic testable without an HTTP layer.
 Handlers are wrapped in `asyncHandler` and `throw` `ApiError`; a single error
 middleware maps everything onto a status and a safe client message.
 
-A module never imports another module's model: cross-module reads go through
-the owning module's service (e.g. payments asks `nurses.service` for a nurse's
-payout profile). That boundary is what lets each module move into its own
-service later without rewriting its callers.
+A service never reads another service's database or imports its code:
+cross-service reads go through the owner's `/internal` API via a client in
+`src/clients/` (e.g. payments asks identity for a nurse's payout profile).
 
 ### Frontend
 
@@ -306,9 +307,10 @@ authenticate — and none can forget.
 ## Authentication and roles
 
 Login returns a JWT which the client stores and sends as
-`Authorization: Bearer <token>`. The API re-reads the account from the database
-on every request rather than trusting the token body, so blocking an account
-takes effect immediately instead of whenever the token expires.
+`Authorization: Bearer <token>`. Identity re-reads the account from its
+database on every request, and every other service checks the shared
+blocked-accounts set, so blocking an account takes effect everywhere
+immediately instead of whenever the token expires.
 
 Four roles: `admin`, `hospital`, `user`, `nurse`. `ProtectedRoute` keeps the
 wrong screens from rendering, but authorisation is enforced server-side on every
@@ -322,8 +324,8 @@ Admins cannot self-register. Use `npm run seed:admin`.
   `MAX_UPLOAD_MB`. `STORAGE_DRIVER` picks where they go: `disk` (under
   `UPLOAD_DIR`, the default for `npm run dev`) or `s3` (any S3-compatible
   bucket, the default under compose). See
-  [`Backend/src/config/storage.js`](Backend/src/config/storage.js).
+  [`packages/common/src/storage.js`](packages/common/src/storage.js).
 - Email OTPs are hashed, expiring and attempt-limited. With `REDIS_URL` set they
-  live in Redis and are shared by every API instance; without it they fall back
+  live in Redis and are shared by every instance; without it they fall back
   to process memory, which is fine for one local process only. Rate-limit
   counters follow the same rule.

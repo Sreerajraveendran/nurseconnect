@@ -19,10 +19,9 @@ const env = loadEnv(
     // choose what it pays.
     AGREEMENT_FEE_PAISE: z.coerce.number().int().positive().default(50_000),
 
-    // The identity service (today: the monolith), which also still answers
-    // the jobs lookups until jobs is extracted.
-    IDENTITY_URL: z.string().url("IDENTITY_URL must be a URL, e.g. http://api:5000"),
-    JOBS_URL: z.string().url("JOBS_URL must be a URL, e.g. http://api:5000"),
+    // Accounts and nurses' Stripe account ids (identity); job details (jobs).
+    IDENTITY_URL: z.string().url("IDENTITY_URL must be a URL, e.g. http://identity:5000"),
+    JOBS_URL: z.string().url("JOBS_URL must be a URL, e.g. http://jobs:5000"),
     INTERNAL_API_TOKEN: z.string().min(32, "INTERNAL_API_TOKEN must be at least 32 characters"),
   },
   { hint: "Set the payments service's variables (see services/payments/.env.example)." },

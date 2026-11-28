@@ -1,5 +1,5 @@
 /**
- * Shared test harness: boots the identity service (the monolith in Backend/)
+ * Shared test harness: boots the identity service (services/identity)
  * plus any of the extracted services in one process, wires each service's
  * internal clients to the others over real HTTP (ephemeral ports), and gives
  * tests a gateway that routes every path to its owner - as nginx does.
@@ -35,7 +35,7 @@ const PREFIXES = {
  */
 const SERVICES = {
   identity: {
-    load: () => import("../Backend/src/app.js"),
+    load: () => import("../services/identity/src/app.js"),
   },
   jobs: {
     load: () => import("../services/jobs/src/app.js"),

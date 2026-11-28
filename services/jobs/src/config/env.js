@@ -11,7 +11,7 @@ const env = loadEnv(
     ...baseEnvSchema,
 
     // Recruiter and nurse details come from the identity service.
-    IDENTITY_URL: z.string().url("IDENTITY_URL must be a URL, e.g. http://api:5000"),
+    IDENTITY_URL: z.string().url("IDENTITY_URL must be a URL, e.g. http://identity:5000"),
     // Guards this service's own /internal routes (payments and shifts call
     // them) and authenticates its calls to identity.
     INTERNAL_API_TOKEN: z.string().min(32, "INTERNAL_API_TOKEN must be at least 32 characters"),

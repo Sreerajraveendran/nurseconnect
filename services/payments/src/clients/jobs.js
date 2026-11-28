@@ -2,8 +2,7 @@ import { createInternalClient } from "@nurseconnect/common";
 import env from "../config/env.js";
 
 /**
- * Job postings, owned by the jobs module (today inside the monolith; JOBS_URL
- * moves to the jobs service when it is extracted). Payment records store
+ * Job postings, owned by the jobs service (JOBS_URL). Payment records store
  * only the job id; history shows title, location, salary and date.
  */
 let client = createInternalClient({

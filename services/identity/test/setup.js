@@ -4,7 +4,7 @@
  * config/env.js validates process.env at import time and exits on failure, so
  * every required variable is set here first. dotenv never overrides a variable
  * that is already set, so these also shield the tests from a developer's
- * Backend/.env (even an empty string counts as "set").
+ * services/identity/.env (even an empty string counts as "set").
  */
 import crypto from "node:crypto";
 import { vi } from "vitest";

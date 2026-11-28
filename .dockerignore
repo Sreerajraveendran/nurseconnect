@@ -12,8 +12,9 @@
 !**/.env.example
 
 # Runtime data
-Backend/uploads/*
-!Backend/uploads/.gitkeep
+services/*/uploads/*
+!services/identity/uploads/.gitkeep
+**/test-uploads
 
 .git
 .gitignore

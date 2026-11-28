@@ -1,9 +1,9 @@
 /**
  * Seeds the payments service's demo data (payment history) against the demo
- * accounts and jobs the monolith's seeder created, found by email and owner
+ * accounts and jobs the identity and jobs seeders created, found by email and owner
  * through the internal APIs - never by reading another service's database.
  *
- * Like the trust seeder, run with --clean before the monolith reseeds and
+ * Like the other service seeders, run with --clean before identity reseeds and
  * again without it afterwards; the root `npm run seed:demo` does both.
  */
 import mongoose from "mongoose";
@@ -46,14 +46,14 @@ async function seed(a) {
   const missing = ["stmary", "cityclinic", "asha", "brian"].filter((h) => !a[h]);
   if (missing.length) {
     throw new Error(
-      `Demo accounts not found (${missing.join(", ")}). Seed the monolith first: npm run seed:demo -w backend`,
+      `Demo accounts not found (${missing.join(", ")}). Seed identity and jobs first: npm run seed:demo -w identity && npm run seed:demo -w jobs`,
     );
   }
 
   const jobs = await jobsByOwners([a.stmary.id, a.cityclinic.id]);
   const jobTitled = (title) => {
     const job = jobs.find((j) => j.title === title);
-    if (!job) throw new Error(`Demo job "${title}" not found. Seed the monolith first.`);
+    if (!job) throw new Error(`Demo job "${title}" not found. Seed the jobs service first.`);
     return String(job._id);
   };
 

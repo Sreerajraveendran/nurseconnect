@@ -11,8 +11,8 @@ const env = loadEnv(
   {
     ...baseEnvSchema,
 
-    // Where the identity service (today: the monolith) answers /internal calls.
-    IDENTITY_URL: z.string().url("IDENTITY_URL must be a URL, e.g. http://api:5000"),
+    // Where the identity service answers /internal calls.
+    IDENTITY_URL: z.string().url("IDENTITY_URL must be a URL, e.g. http://identity:5000"),
     INTERNAL_API_TOKEN: z.string().min(32, "INTERNAL_API_TOKEN must be at least 32 characters"),
   },
   { hint: "Set the trust service's variables (see services/trust/.env.example)." },

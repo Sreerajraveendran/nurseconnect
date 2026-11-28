@@ -36,7 +36,7 @@ const env = loadEnv(
     ADMIN_PASSWORD: optional(z.string().min(8)),
     ADMIN_NAME: z.string().default("Administrator"),
   },
-  { hint: "Copy Backend/.env.example to Backend/.env and fill in the missing values." },
+  { hint: "Copy services/identity/.env.example to services/identity/.env and fill in the missing values." },
 );
 
 export default env;

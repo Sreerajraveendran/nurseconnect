@@ -8,7 +8,7 @@ import RedisMock from "ioredis-mock";
 import { afterAll, describe, expect, it } from "vitest";
 import { setRedis } from "@nurseconnect/common";
 import { migrate } from "../src/scripts/migrateFromMonolith.js";
-import { bearer, createAdmin, createJob, registerRecruiter } from "../../../Backend/test/helpers.js";
+import { bearer, createAdmin, createJob, registerRecruiter } from "../../identity/test/helpers.js";
 import { useSystem } from "../../../test-support/system.js";
 
 const redis = new RedisMock();

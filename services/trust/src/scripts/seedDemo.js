@@ -8,7 +8,7 @@
  * three steps in this order (the root `npm run seed:demo` does exactly this):
  *
  *   npm run seed:demo -w trust -- --clean   remove trust demo rows for the current accounts
- *   npm run seed:demo -w backend            recreate the accounts
+ *   npm run seed:demo -w identity           recreate the accounts
  *   npm run seed:demo -w trust              seed trust demo rows for the new accounts
  */
 import mongoose from "mongoose";
@@ -59,7 +59,7 @@ async function seed(a) {
   if (missing.length) {
     throw new Error(
       `Demo accounts not found (${missing.join(", ")}). Seed the identity service first: ` +
-        "npm run seed:demo -w backend",
+        "npm run seed:demo -w identity",
     );
   }
 

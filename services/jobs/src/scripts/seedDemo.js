@@ -128,7 +128,7 @@ async function seed(a) {
   const missing = ["stmary", "cityclinic", "asha", "brian", "chitra", "daniel"].filter((h) => !a[h]);
   if (missing.length) {
     throw new Error(
-      `Demo accounts not found (${missing.join(", ")}). Seed the identity service first: npm run seed:demo -w backend`,
+      `Demo accounts not found (${missing.join(", ")}). Seed the identity service first: npm run seed:demo -w identity`,
     );
   }
 

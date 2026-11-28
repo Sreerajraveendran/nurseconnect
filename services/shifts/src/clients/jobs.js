@@ -2,7 +2,7 @@ import { createInternalClient } from "@nurseconnect/common";
 import env from "../config/env.js";
 
 /**
- * Applications, owned by the jobs module (today inside the monolith). Every
+ * Applications, owned by the jobs service (JOBS_URL). Every
  * shift record hangs off an application: offers and confirmations store its
  * id in `notificationdata`, attendance reaches it through the offer.
  */
