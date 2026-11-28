@@ -45,3 +45,18 @@ export async function assertOwnedBy(id, ownerId) {
   if (String(job.user) !== String(ownerId)) throw ApiError.forbidden();
   return job;
 }
+
+/** Fields other services may read about a job posting (payment history, ...). */
+export const PUBLIC_JOB_FIELDS = "title location salary date user";
+
+/**
+ * Batch read for other services (via /internal). `ownerIds` finds a
+ * recruiter's postings (used by seeders).
+ */
+export function findPublicJobs({ ids = [], ownerIds = [] }) {
+  const or = [];
+  if (ids.length) or.push({ _id: { $in: ids } });
+  if (ownerIds.length) or.push({ user: { $in: ownerIds } });
+  if (!or.length) return [];
+  return Job.find({ $or: or }).select(PUBLIC_JOB_FIELDS).lean();
+}

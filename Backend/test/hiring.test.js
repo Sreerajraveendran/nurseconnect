@@ -1,13 +1,12 @@
 /**
  * Contract tests for the hiring pipeline, end to end:
  *   job -> application -> notification (shift offer) -> confirmation
- *       -> attendance -> payment, plus Stripe Connect payouts.
+ *       -> attendance. (Payments and payouts moved to services/payments.)
  *
  * The nested `populate` shapes asserted here are exactly what the service
  * split has to reproduce from snapshots instead of joins.
  */
 import { describe, expect, it } from "vitest";
-import { intentStatus } from "./fakes.js";
 import {
   apply,
   bearer,
@@ -205,82 +204,5 @@ describe("/notifications, /confirmation, /attendance - shift lifecycle", () => {
     expect(paid.body).toMatchObject({ success: true, message: "payment updated", data: { payment: true } });
     expect((await api().put(`/attendance/${attendance.body._id}/payment`).set(bearer(nurse.token)).send({ payment: true })).status)
       .toBe(403);
-  });
-});
-
-describe("/nursePay and /payment - Stripe", () => {
-  it("onboards a nurse once and reuses the connected account", async () => {
-    const nurse = await registerNurse(api);
-    const first = await api().post("/nursePay/create-account").set(bearer(nurse.token));
-    expect(first.status).toBe(200);
-    expect(first.body.onboardingUrl).toMatch(/^https:\/\/stripe\.test\/onboard\/acct_/);
-    const second = await api().post("/nursePay/create-account").set(bearer(nurse.token));
-    expect(second.body.onboardingUrl).toBe(first.body.onboardingUrl);
-
-    const overview = await api().get(`/nursePay/account/${nurse.id}`).set(bearer(nurse.token));
-    expect(overview.status).toBe(200);
-    expect(overview.body).toMatchObject({ charges_enabled: true, transfers: [] });
-
-    const link = await api().get(`/nursePay/account/${nurse.id}/login-link`).set(bearer(nurse.token));
-    expect(link.body.url).toMatch(/^https:\/\/stripe\.test\/login\//);
-
-    const other = await registerNurse(api);
-    expect((await api().get(`/nursePay/account/${nurse.id}`).set(bearer(other.token))).status).toBe(403);
-    expect((await api().get(`/nursePay/account/${other.id}`).set(bearer(other.token))).status).toBe(404);
-  });
-
-  it("creates the fixed-price agreement intent for nurses only", async () => {
-    const nurse = await registerNurse(api);
-    const res = await api().post("/nursePay/create-payment-intent").set(bearer(nurse.token)).send({ amount: 1 });
-    expect(res.body.clientSecret).toMatch(/_secret$/);
-    const hospital = await registerRecruiter(api, "hospital");
-    expect((await api().post("/nursePay/create-payment-intent").set(bearer(hospital.token))).status).toBe(403);
-  });
-
-  it("charges a recruiter, syncs status from Stripe, and scopes history", async () => {
-    const { hospital, nurse, job } = await hiredNurse();
-    const admin = await createAdmin(api);
-
-    const notOnboarded = await api()
-      .post("/payment/create").set(bearer(hospital.token)).send({ nurse: nurse.id, job: job._id, amount: 2500 });
-    expect(notOnboarded.status).toBe(400);
-
-    await api().post("/nursePay/create-account").set(bearer(nurse.token));
-
-    const created = await api()
-      .post("/payment/create").set(bearer(hospital.token)).send({ nurse: nurse.id, job: job._id, amount: 2500 });
-    expect(created.status).toBe(200);
-    expect(created.body).toMatchObject({ clientSecret: expect.any(String), paymentId: expect.any(String) });
-
-    const piId = created.body.clientSecret.replace(/_secret$/, "");
-    intentStatus.set(piId, "succeeded");
-
-    const synced = await api().put(`/payment/update-status/${created.body.paymentId}`).set(bearer(hospital.token));
-    expect(synced.body).toMatchObject({ status: "succeeded", receiptUrl: expect.stringContaining(piId) });
-
-    const hospitalHistory = await api().get("/payment/paymentHistory").set(bearer(hospital.token));
-    expect(hospitalHistory.body.data).toHaveLength(1);
-    expect(hospitalHistory.body.data[0]).toMatchObject({
-      nurse: { _id: nurse.id },
-      job: { _id: job._id, title: job.title },
-      user: { _id: hospital.id },
-    });
-    const nurseHistory = await api().get("/payment/paymentHistory").set(bearer(nurse.token));
-    expect(nurseHistory.body.data).toHaveLength(1);
-    const stranger = await registerRecruiter(api, "user");
-    const strangerHistory = await api().get("/payment/paymentHistory").set(bearer(stranger.token));
-    expect(strangerHistory.body.data).toHaveLength(0);
-
-    const summary = await api().get("/payment/details").set(bearer(admin.token));
-    expect(summary.body).toMatchObject({ success: true, balance: expect.any(Object), charges: expect.any(Object) });
-    expect((await api().get("/payment/details").set(bearer(hospital.token))).status).toBe(403);
-  });
-
-  it("rejects a payment to an unknown nurse", async () => {
-    const hospital = await registerRecruiter(api, "hospital");
-    const res = await api()
-      .post("/payment/create").set(bearer(hospital.token))
-      .send({ nurse: "64b000000000000000000000", amount: 100 });
-    expect(res.status).toBe(404);
   });
 });

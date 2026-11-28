@@ -1,17 +1,20 @@
 import mongoose from "mongoose";
 
+/**
+ * `user` (the payer), `nurse` and `job` are ids of records other services own
+ * (identity and jobs). There is no `ref`: they live in other databases, and
+ * responses attach their details through the internal clients instead.
+ */
 const paymentSchema = new mongoose.Schema(
   {
     user: {
       type: mongoose.Schema.Types.ObjectId,
-      ref: "User",
       required: true,
       index: true,
     },
-    job: { type: mongoose.Schema.Types.ObjectId, ref: "addjob" },
+    job: { type: mongoose.Schema.Types.ObjectId },
     nurse: {
       type: mongoose.Schema.Types.ObjectId,
-      ref: "Nurse",
       required: true,
       index: true,
     },

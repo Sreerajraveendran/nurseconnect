@@ -31,3 +31,5 @@ export {
 } from "./auth.js";
 export { INTERNAL_TOKEN_HEADER, requireInternalToken, createInternalClient } from "./internal.js";
 export { createServiceApp, connectMongo, disconnectMongo, runService } from "./service.js";
+export { attachRefs } from "./lookups.js";
+export { copyCollections } from "./migrate.js";

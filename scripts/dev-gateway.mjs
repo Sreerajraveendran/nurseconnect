@@ -7,18 +7,22 @@
  *   DEV_GATEWAY_PORT  (5000)                   where the browser connects
  *   API_URL           (http://localhost:5001)  the monolith / identity
  *   TRUST_URL         (http://localhost:5002)  the trust service
+ *   PAYMENTS_URL      (http://localhost:5003)  the payments service
  */
 import http from "node:http";
 
 const PORT = Number(process.env.DEV_GATEWAY_PORT ?? 5000);
 const API = new URL(process.env.API_URL ?? "http://localhost:5001");
 const TRUST = new URL(process.env.TRUST_URL ?? "http://localhost:5002");
+const PAYMENTS = new URL(process.env.PAYMENTS_URL ?? "http://localhost:5003");
 
 /** Prefix -> upstream. Keep in step with services/gateway/nginx.conf. */
 const ROUTES = [
   ["/ratings", TRUST],
   ["/complaint", TRUST],
   ["/certificate", TRUST],
+  ["/payment", PAYMENTS],
+  ["/nursePay", PAYMENTS],
 ];
 
 function upstreamFor(path) {
@@ -64,5 +68,7 @@ http
     req.pipe(upstream);
   })
   .listen(PORT, () => {
-    console.log(`dev gateway on http://localhost:${PORT} -> api ${API.origin}, trust ${TRUST.origin}`);
+    console.log(
+      `dev gateway on http://localhost:${PORT} -> api ${API.origin}, trust ${TRUST.origin}, payments ${PAYMENTS.origin}`,
+    );
   });

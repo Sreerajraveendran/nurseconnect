@@ -30,9 +30,11 @@ const PaymentStripe = () => {
 
     const [loadings, setLoading] = useState(false);
 
-    const job = attendanceFromId.attendanceData?.notificationdata.job;
-    const nurse = attendanceFromId.attendanceData?.notificationdata.nurse;
-    console.log(job.salary)
+    // The store starts as null and may still hold a previously opened record,
+    // so only use it once it is the attendance this URL asks for.
+    const record = attendanceFromId?._id === id ? attendanceFromId : null;
+    const job = record?.attendanceData?.notificationdata?.job;
+    const nurse = record?.attendanceData?.notificationdata?.nurse;
     const { notificationPaymentStatus } = useAttendance();
 
     // Fetch attendance data by ID on mount or when ID changes
@@ -78,6 +80,11 @@ const PaymentStripe = () => {
             secret = usePayment.getState().clientSecret;
         }
 
+        // Read the id from the store now: the `paymentId` captured at render
+        // is still null for a payment created a moment ago, which skipped the
+        // status sync below and left the record "processing" after a success.
+        const currentPaymentId = usePayment.getState().paymentId ?? paymentId;
+
         if (!secret) {
             toast.error("Payment could not be initialized");
             return;
@@ -103,18 +110,18 @@ const PaymentStripe = () => {
         });
 
         if (result.error) {
-            if (paymentId) {
-                await updatePaymentStatus({ paymentId, status: "failed" });
+            if (currentPaymentId) {
+                await updatePaymentStatus({ paymentId: currentPaymentId, status: "failed" });
             }
 
             setLoading(false);
             navigate("/payment-failure");
         } else if (result.paymentIntent.status === "succeeded") {
-            if (attendanceFromId._id) {
-                await notificationPaymentStatus(attendanceFromId._id, true);
+            if (record?._id) {
+                await notificationPaymentStatus(record._id, true);
             }
-            if (paymentId) {
-                await updatePaymentStatus({ paymentId, status: "succeeded" });
+            if (currentPaymentId) {
+                await updatePaymentStatus({ paymentId: currentPaymentId, status: "succeeded" });
             }
 
             setLoading(false);
@@ -125,6 +132,15 @@ const PaymentStripe = () => {
     };
 
 
+
+    // Until the attendance record has loaded there is nothing to pay for.
+    if (!record) {
+        return (
+            <div className="min-h-screen flex justify-center items-center">
+                <Loading />
+            </div>
+        );
+    }
 
     return (
         <>
@@ -153,7 +169,7 @@ const PaymentStripe = () => {
                         </div>
                     )}
                     <p className="text-sm text-gray-500 mt-4">
-                        for working {attendanceFromId.attendanceData?.notificationdata.job.category}
+                        for working {job?.category}
                     </p>
                     {error && <p className="text-red-500 text-sm mt-2">{error}</p>}
 

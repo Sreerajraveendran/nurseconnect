@@ -9,23 +9,25 @@
     "packages/*",
     "Backend",
     "services/trust",
+    "services/payments",
     "Frontend"
   ],
   "engines": {
     "node": ">=20"
   },
   "scripts": {
-    "dev": "concurrently -n gw,api,trust,web -c gray,cyan,yellow,magenta \"npm:dev:gateway\" \"npm:dev:api\" \"npm:dev:trust\" \"npm:dev:web\"",
+    "dev": "concurrently -n gw,api,trust,pay,web -c gray,cyan,yellow,green,magenta \"npm:dev:gateway\" \"npm:dev:api\" \"npm:dev:trust\" \"npm:dev:payments\" \"npm:dev:web\"",
+    "dev:gateway": "node scripts/dev-gateway.mjs",
     "dev:api": "cross-env PORT=5001 npm run dev --workspace=backend",
+    "dev:trust": "cross-env PORT=5002 npm run dev --workspace=trust",
+    "dev:payments": "cross-env PORT=5003 npm run dev --workspace=payments",
     "dev:web": "npm run dev --workspace=frontend",
     "build": "npm run build --workspace=frontend",
     "start": "npm run start --workspace=backend",
     "lint": "npm run lint --workspaces --if-present",
     "seed:admin": "npm run seed:admin --workspace=backend",
-    "seed:demo": "npm run seed:demo --workspace=trust -- --clean && npm run seed:demo --workspace=backend && npm run seed:demo --workspace=trust",
-    "test": "npm run test --workspace=backend && npm run test --workspace=trust",
-    "dev:trust": "cross-env PORT=5002 npm run dev --workspace=trust",
-    "dev:gateway": "node scripts/dev-gateway.mjs"
+    "seed:demo": "npm run seed:demo --workspace=trust -- --clean && npm run seed:demo --workspace=payments -- --clean && npm run seed:demo --workspace=backend && npm run seed:demo --workspace=trust && npm run seed:demo --workspace=payments",
+    "test": "npm run test --workspace=backend && npm run test --workspace=trust && npm run test --workspace=payments"
   },
   "devDependencies": {
     "concurrently": "^9.1.2",

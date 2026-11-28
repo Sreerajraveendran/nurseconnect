@@ -119,7 +119,7 @@ const AdminHospital = () => {
         setSuggestions([]);
     };
     const [modalOpen, setModalOpen] = useState(false);
-    const filteredUsers = allUsers?.data
+    const filteredUsers = allUsers
         ?.filter((user) => user.role === "hospital") // Only include hospitals
         ?.filter((user) =>
             user.name.toLowerCase().includes(search.toLowerCase()) ||

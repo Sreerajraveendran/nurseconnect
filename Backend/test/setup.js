@@ -18,7 +18,6 @@ Object.assign(process.env, {
   INTERNAL_API_TOKEN: crypto.randomBytes(32).toString("hex"),
   JWT_EXPIRES_IN: "1h",
   CORS_ORIGINS: "http://localhost:5173",
-  STRIPE_SECRET_KEY: "sk_test_dummy",
   EMAIL_USER: "noreply@example.test",
   EMAIL_PASS: "unused",
   NUMVERIFY_ACCESS_KEY: "",
@@ -28,12 +27,7 @@ Object.assign(process.env, {
   LOG_LEVEL: "error",
 });
 
-// Stripe and SMTP are external services: replace them with in-memory fakes.
-vi.mock("../src/config/stripe.js", async () => {
-  const { fakeStripe } = await import("./fakes.js");
-  return { default: fakeStripe };
-});
-
+// SMTP is an external service: replace it with an in-memory fake.
 vi.mock("../src/modules/verification/mailer.js", async () => {
   const { sentCodes } = await import("./fakes.js");
   return {

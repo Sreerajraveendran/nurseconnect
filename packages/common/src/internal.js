@@ -30,7 +30,8 @@ export function requireInternalToken(expected) {
 
 /**
  * A small JSON client for another service's internal API. Failures surface as
- * a 503 ApiError so callers get a clean "temporarily unavailable" response.
+ * a 503 ApiError so callers get a clean "temporarily unavailable" response;
+ * a non-2xx answer also carries `error.upstreamStatus`.
  *
  *   const identity = createInternalClient({ name: "identity", baseUrl, token });
  *   const result = await identity.post("/internal/accounts/lookup", { userIds });
@@ -55,7 +56,10 @@ export function createInternalClient({ name, baseUrl, token, timeoutMs = 3000 })
 
     if (!response.ok) {
       logger.error(`${name} ${method} ${path} -> ${response.status}`);
-      throw ApiError.serviceUnavailable(`The ${name} service is unavailable`);
+      const error = ApiError.serviceUnavailable(`The ${name} service is unavailable`);
+      // Lets callers treat e.g. a 404 ("no such record") differently from an outage.
+      error.upstreamStatus = response.status;
+      throw error;
     }
     return response.json();
   }
@@ -63,5 +67,6 @@ export function createInternalClient({ name, baseUrl, token, timeoutMs = 3000 })
   return {
     get: (path) => request("GET", path),
     post: (path, body) => request("POST", path, body),
+    put: (path, body) => request("PUT", path, body),
   };
 }

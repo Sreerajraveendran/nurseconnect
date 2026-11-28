@@ -1,7 +1,8 @@
 import stripe from "../../config/stripe.js";
 import Payment from "./payments.model.js";
-import * as nursesService from "../nurses/nurses.service.js";
-import { ApiError } from "@nurseconnect/common";
+import { findPayoutProfile, nursesById, usersById } from "../../clients/identity.js";
+import { jobsById } from "../../clients/jobs.js";
+import { ApiError, attachRefs } from "@nurseconnect/common";
 
 /**
  * Creates the Stripe PaymentIntent and its local record.
@@ -10,7 +11,7 @@ import { ApiError } from "@nurseconnect/common";
  * so a payment can only ever be attributed to the account that initiated it.
  */
 export async function createIntent({ payerId, job, nurse, amount, currency = "inr" }) {
-  const nurseData = await nursesService.findPayoutProfile(nurse);
+  const nurseData = await findPayoutProfile(nurse);
   if (!nurseData) throw ApiError.notFound("Nurse not found");
   if (!nurseData.stripeAccountId) {
     throw ApiError.badRequest("This nurse has not connected a payout account yet");
@@ -77,16 +78,18 @@ export async function syncStatus(paymentId) {
   return payment;
 }
 
-export function history({ userId, nurseId } = {}) {
+export async function history({ userId, nurseId } = {}) {
   const filter = {};
   if (userId) filter.user = userId;
   if (nurseId) filter.nurse = nurseId;
 
-  return Payment.find(filter)
-    .populate("nurse", "name email image")
-    .populate("job", "title location salary date")
-    .populate("user", "name email image")
-    .sort({ createdAt: -1 });
+  const payments = await Payment.find(filter).sort({ createdAt: -1 });
+  // Same fields the monolith's populate() selected, from their owners.
+  return attachRefs(payments, [
+    { path: "nurse", select: "name email image", load: nursesById },
+    { path: "job", select: "title location salary date", load: jobsById },
+    { path: "user", select: "name email image", load: usersById },
+  ]);
 }
 
 /** Platform-wide Stripe figures for the admin dashboard. */

@@ -138,9 +138,9 @@ const DashboardCharts = () => {
 
 
 
-    const userList = allUsers?.data?.filter(user => user.role === 'user') || [];
+    const userList = allUsers?.filter(user => user.role === 'user') || [];
 
-    const hospitalList = allUsers?.data?.filter(user => user.role === 'hospital' || []) || [];
+    const hospitalList = allUsers?.filter(user => user.role === 'hospital') || [];
     const lineData = getLineDataFromNurses(allNurses, userList, hospitalList);
 
 

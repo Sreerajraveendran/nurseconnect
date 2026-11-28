@@ -4,6 +4,7 @@ import { asyncHandler, objectId, requireInternalToken, validate } from "@nurseco
 import env from "../../config/env.js";
 import * as usersService from "../users/users.service.js";
 import * as nursesService from "../nurses/nurses.service.js";
+import * as jobsService from "../jobs/jobs.service.js";
 
 /**
  * Service-to-service API of the identity service, mounted at /internal.
@@ -43,6 +44,50 @@ router.post(
       nursesService.findPublicProfiles({ ids: nurseIds, emails }),
     ]);
     res.status(200).json({ users, nurses });
+  }),
+);
+
+/**
+ * A nurse's Stripe Connect payout profile, for the payments service.
+ *
+ * The connected account id stays on the nurse record because the frontend
+ * reads it from the nurse's own profile (/nurse/me) to decide whether to show
+ * the payout onboarding prompt; payments reads and writes it through here.
+ */
+router.get(
+  "/nurses/:id/payout-profile",
+  validate({ params: z.object({ id: objectId }) }),
+  asyncHandler(async (req, res) => {
+    const profile = await nursesService.findPayoutProfile(req.params.id);
+    if (!profile) return res.status(404).json({ success: false, message: "Nurse not found" });
+    return res.status(200).json(profile);
+  }),
+);
+
+router.put(
+  "/nurses/:id/stripe-account",
+  validate({
+    params: z.object({ id: objectId }),
+    body: z.object({ stripeAccountId: z.string().trim().min(1) }),
+  }),
+  asyncHandler(async (req, res) => {
+    await nursesService.attachStripeAccount(req.params.id, req.body.stripeAccountId);
+    res.status(200).json({ success: true });
+  }),
+);
+
+/**
+ * Batch job lookup (title, location, salary, date, owner). Belongs to the jobs
+ * module and moves with it when jobs becomes its own service.
+ *
+ *   POST /internal/jobs/lookup { ids?: [id], ownerIds?: [id] } -> { jobs: [job] }
+ */
+router.post(
+  "/jobs/lookup",
+  validate({ body: z.object({ ids, ownerIds: ids }) }),
+  asyncHandler(async (req, res) => {
+    const jobs = await jobsService.findPublicJobs(req.body);
+    res.status(200).json({ jobs });
   }),
 );
 

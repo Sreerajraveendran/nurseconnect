@@ -71,7 +71,7 @@ const RecruiterRegistration = () => {
 
         const { name, number, email, password, confirmPassword, address, location, role } = formData;
 
-        const emailAlreadyExists = allUsers?.data?.some(
+        const emailAlreadyExists = allUsers?.some(
             (user) => user.email.toLowerCase() === email.toLowerCase()
         );
 

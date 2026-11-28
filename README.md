@@ -9,8 +9,9 @@ The backend is being split into microservices, one service per phase (see
 
 | Workspace         | What it is                                                      | Dev URL                 |
 | ----------------- | --------------------------------------------------------------- | ----------------------- |
-| `Backend/`        | The monolith (identity, jobs, shifts, payments), shrinking each phase | behind the gateway |
+| `Backend/`        | The monolith (identity, jobs, shifts), shrinking each phase     | behind the gateway      |
 | `services/trust/` | Trust service: reviews, complaints, experience certificates     | behind the gateway      |
+| `services/payments/` | Payments service: shift payments, Stripe Connect payouts     | behind the gateway      |
 | `packages/common/`| `@nurseconnect/common`, shared by every service                 | -                       |
 | `Frontend/`       | React 19 + Vite, Zustand, Tailwind                              | `http://localhost:5173` |
 
@@ -30,9 +31,11 @@ npm install
 # 2. Create the env files
 cp Backend/.env.example Backend/.env
 cp services/trust/.env.example services/trust/.env
+cp services/payments/.env.example services/payments/.env
 cp Frontend/.env.example Frontend/.env
 #    then fill in Backend/.env - see "Configuration" below - and copy its
-#    JWT_SECRET and INTERNAL_API_TOKEN into services/trust/.env
+#    JWT_SECRET and INTERNAL_API_TOKEN into both service .env files; the
+#    Stripe keys go in services/payments/.env
 
 # 3. Create the first admin account
 ADMIN_EMAIL=you@example.com ADMIN_PASSWORD=choose-a-strong-one npm run seed:admin
@@ -40,7 +43,8 @@ ADMIN_EMAIL=you@example.com ADMIN_PASSWORD=choose-a-strong-one npm run seed:admi
 # 4. (optional) Seed demo accounts and data to click through
 npm run seed:demo
 
-# 5. Run everything: dev gateway (:5000), monolith (:5001), trust (:5002), web
+# 5. Run everything: dev gateway (:5000), monolith (:5001), trust (:5002),
+#    payments (:5003), web
 npm run dev
 ```
 
@@ -72,10 +76,11 @@ seeding again, so it can be re-run freely without touching real records. Pass
 
 | Command               | What it does                                        |
 | --------------------- | --------------------------------------------------- |
-| `npm run dev`         | Dev gateway, monolith, trust service and web together |
+| `npm run dev`         | Dev gateway, monolith, trust, payments and web together |
 | `npm run dev:gateway` | Node stand-in for the nginx gateway, on :5000       |
 | `npm run dev:api`     | Monolith only, on :5001                             |
 | `npm run dev:trust`   | Trust service only, on :5002                        |
+| `npm run dev:payments`| Payments service only, on :5003                     |
 | `npm run dev:web`     | Web only                                            |
 | `npm run build`       | Production build of the frontend                    |
 | `npm start`           | Runs the API in production mode                     |
@@ -85,10 +90,11 @@ seeding again, so it can be re-run freely without touching real records. Pass
 
 ### Tests
 
-`npm test` runs each workspace's suite: [`Backend/test/`](Backend/test/) and
-[`services/trust/test/`](services/trust/test/). The trust tests boot the trust
-service *and* the monolith in one process, talking over real HTTP exactly as in
-production. Both use
+`npm test` runs each workspace's suite: [`Backend/test/`](Backend/test/),
+[`services/trust/test/`](services/trust/test/) and
+[`services/payments/test/`](services/payments/test/). The service tests boot
+the service *and* the monolith in one process, talking over real HTTP exactly
+as in production. Both use
 Vitest and supertest. Each file starts its own in-memory MongoDB (downloaded on
 the first run), and Stripe and SMTP are replaced by in-memory fakes, so no
 services or credentials are needed. The suite pins the status codes and response
@@ -98,13 +104,14 @@ paths are covered with `ioredis-mock` and `aws-sdk-client-mock`.
 
 ## Running with Docker
 
-The stack runs as seven containers. No local Node or MongoDB install is needed.
+The stack runs as eight containers. No local Node or MongoDB install is needed.
 
 | Service       | Image                         | Role                                              |
 | ------------- | ----------------------------- | ------------------------------------------------- |
 | `gateway`     | nginx (unprivileged)          | The only public API port; routes by path prefix   |
-| `api`         | `Backend/Dockerfile`          | The monolith (identity, jobs, shifts, payments)   |
+| `api`         | `Backend/Dockerfile`          | The monolith (identity, jobs, shifts)             |
 | `trust`       | `services/trust/Dockerfile`   | Reviews, complaints, certificates; DB `nc_trust`  |
+| `payments`    | `services/payments/Dockerfile`| Payments, Stripe payouts; DB `nc_payments`        |
 | `mongo`       | `mongo:8`                     | Database                                          |
 | `redis`       | `redis:7.4-alpine`            | OTP codes and rate-limit counters                 |
 | `objectstore` | `chrislusf/seaweedfs:4.53`    | S3-compatible storage for uploads                 |
@@ -114,10 +121,12 @@ The stack runs as seven containers. No local Node or MongoDB install is needed.
 cp .env.docker.example .env      # then fill in JWT_SECRET, INTERNAL_API_TOKEN, Stripe, email and S3 values
 docker compose up --build
 
-# load the demo dataset (see the note on NODE_ENV below) - three steps, in order:
-docker compose exec -e NODE_ENV=development trust npm run seed:demo -- --clean
-docker compose exec -e NODE_ENV=development api   npm run seed:demo
-docker compose exec -e NODE_ENV=development trust npm run seed:demo
+# load the demo dataset (see the note on NODE_ENV below) - in this order:
+docker compose exec -e NODE_ENV=development trust    npm run seed:demo -- --clean
+docker compose exec -e NODE_ENV=development payments npm run seed:demo -- --clean
+docker compose exec -e NODE_ENV=development api      npm run seed:demo
+docker compose exec -e NODE_ENV=development trust    npm run seed:demo
+docker compose exec -e NODE_ENV=development payments npm run seed:demo
 ```
 
 The SPA is served at `http://localhost:5173` and the API, through the gateway,
@@ -130,6 +139,7 @@ at `http://localhost:5000`. The `api` container publishes no port of its own.
 | `docker compose exec api sh`           | Shell into the API container            |
 | `docker compose exec api npm run migrate:uploads` | Copy pre-existing disk uploads into the bucket |
 | `docker compose exec trust npm run migrate:from-monolith` | One-off: copy reviews, complaints and certificates out of the monolith's database (safe to re-run) |
+| `docker compose exec payments npm run migrate:from-monolith` | One-off: copy payment records out of the monolith's database (safe to re-run) |
 | `docker compose down`                  | Stop; database and uploads survive      |
 | `docker compose down -v`               | Stop and **delete** all data            |
 
@@ -177,7 +187,7 @@ The monolith is split one service at a time; the app works after every step.
 | ----- | ---------- | ------------------------------------------------ | ------- |
 | 0     | -          | tests, shared package, gateway, Redis, storage   | done    |
 | 1     | `trust`    | `/ratings`, `/complaint`, `/certificate`         | done    |
-| 2     | `payments` | `/payment`, `/nursePay`                          | planned |
+| 2     | `payments` | `/payment`, `/nursePay`                          | done    |
 | 3     | `shifts`   | `/notifications`, `/confirmation`, `/attendance` | planned |
 | 4     | `jobs`     | `/job`, `/api`                                   | planned |
 | 5     | `identity` | what remains: `/home`, `/nurse`, `/mail`, `/verif` | planned |
@@ -188,11 +198,16 @@ How the services cooperate:
   ([`nginx.conf`](services/gateway/nginx.conf); `npm run dev` uses
   [`scripts/dev-gateway.mjs`](scripts/dev-gateway.mjs)). Extracting a service
   changes one block there; the frontend's URLs never change.
-- **A database per service.** `trust` uses `nc_trust` and never reads the
-  monolith's `portal` database.
-- **Accounts stay with identity.** Other services store only account ids and
-  fetch names, images etc. from the identity service's
-  `POST /internal/accounts/lookup`, in one batched call per request. `/internal`
+- **A database per service.** `trust` uses `nc_trust`, `payments` uses
+  `nc_payments`; neither reads the monolith's `portal` database.
+- **Stripe lives in one place.** Only the payments service holds the Stripe
+  secret key. A nurse's Stripe Connect account id stays on the nurse record
+  (the frontend reads it from `/nurse/me`); payments reads and writes it
+  through the identity service's internal API.
+- **Data stays with its owner.** Services store only ids of other services'
+  records and fetch the details in one batched internal call per request:
+  accounts from `POST /internal/accounts/lookup`, jobs from
+  `POST /internal/jobs/lookup` (in the monolith until jobs is extracted). `/internal`
   routes need the shared `INTERNAL_API_TOKEN` and are never exposed by the
   gateway.
 - **Shared login.** Every service verifies the identity service's JWT with the
@@ -213,7 +228,7 @@ start with a readable report if any are missing or malformed, so configuration
 mistakes surface at boot rather than mid-request.
 
 The required ones are `MONGODB_URI`, `JWT_SECRET` (32+ characters),
-`STRIPE_SECRET_KEY`, `EMAIL_USER` and `EMAIL_PASS`. Everything else has a
+`EMAIL_USER` and `EMAIL_PASS` (Stripe settings belong to the payments service). Everything else has a
 sensible default — see `Backend/.env.example` for the full list.
 
 Frontend variables must be prefixed `VITE_` to reach the bundle, and must never
@@ -229,7 +244,7 @@ packages/common/   @nurseconnect/common - shared by every service: ApiError,
                    validate/objectId, error handler
 
 Backend/src/
-  config/       env validation, database, Redis, upload storage, Stripe client
+  config/       env validation, database, Redis, upload storage
   middleware/   authenticate, authorize, validate, upload, rateLimit, error
   modules/      one folder per domain, each with
                   <name>.model.js       Mongoose schema

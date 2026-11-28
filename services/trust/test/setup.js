@@ -20,14 +20,12 @@ Object.assign(process.env, {
   LOG_LEVEL: "error",
   // Identity-side only:
   JWT_EXPIRES_IN: "1h",
-  STRIPE_SECRET_KEY: "sk_test_dummy",
   EMAIL_USER: "noreply@example.test",
   EMAIL_PASS: "unused",
   NUMVERIFY_ACCESS_KEY: "",
 });
 
 // The identity service's external dependencies, faked as in its own tests.
-vi.mock("../../../Backend/src/config/stripe.js", () => ({ default: {} }));
 vi.mock("../../../Backend/src/modules/verification/mailer.js", () => ({
   sendVerificationCode: async () => {},
 }));

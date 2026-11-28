@@ -7,8 +7,6 @@ import applicationsRoutes from "./modules/applications/applications.routes.js";
 import notificationsRoutes from "./modules/notifications/notifications.routes.js";
 import confirmationsRoutes from "./modules/confirmations/confirmations.routes.js";
 import attendanceRoutes from "./modules/attendance/attendance.routes.js";
-import paymentsRoutes from "./modules/payments/payments.routes.js";
-import payoutsRoutes from "./modules/payouts/payouts.routes.js";
 import { mailRouter, phoneRouter } from "./modules/verification/verification.routes.js";
 import internalRoutes from "./modules/internal/internal.routes.js";
 
@@ -29,10 +27,9 @@ router.use("/api", applicationsRoutes); //    job applications
 router.use("/notifications", notificationsRoutes);
 router.use("/confirmation", confirmationsRoutes);
 router.use("/attendance", attendanceRoutes);
-router.use("/payment", paymentsRoutes); //    charging for a shift
-router.use("/nursePay", payoutsRoutes); //    Stripe Connect payouts
-// /ratings, /complaint and /certificate moved to the trust service
-// (services/trust); the gateway routes them there.
+// Moved out; the gateway routes them to their services:
+//   /ratings, /complaint, /certificate   -> services/trust    (Phase 1)
+//   /payment, /nursePay                  -> services/payments (Phase 2)
 router.use("/mail", mailRouter); //           email OTP
 router.use("/verif", phoneRouter); //         phone number validation
 

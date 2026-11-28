@@ -102,9 +102,9 @@ export function count() {
  * The payout-facing view of a nurse, for the payments and payouts modules.
  * Returns null rather than throwing so callers choose their own 404 message.
  *
- * Other modules go through these two functions instead of importing the Nurse
- * model, so the Stripe account mapping can later move to the payments service
- * behind the same interface.
+ * The payments service reads and writes this through the identity internal
+ * API (/internal/nurses/:id/payout-profile and /stripe-account). The id stays
+ * on the nurse record because the frontend reads it from /nurse/me.
  */
 export async function findPayoutProfile(id) {
   const nurse = await Nurse.findById(id).select("name email stripeAccountId");

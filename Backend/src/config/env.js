@@ -16,13 +16,8 @@ const env = loadEnv(
 
     JWT_EXPIRES_IN: z.string().default("7d"),
 
-    STRIPE_SECRET_KEY: z.string().min(1, "STRIPE_SECRET_KEY is required"),
-    STRIPE_ONBOARDING_RETURN_URL: z.string().url().default("http://localhost:5173/nursepay"),
-    STRIPE_ONBOARDING_REFRESH_URL: z.string().url().default("http://localhost:5173/nursepay"),
-
-    // Fixed platform agreement fee, in paise. Server-side so a client cannot
-    // choose what it pays.
-    AGREEMENT_FEE_PAISE: z.coerce.number().int().positive().default(50_000),
+    // Stripe moved to the payments service (Phase 2); this service no longer
+    // holds the secret key.
 
     EMAIL_USER: z.string().email("EMAIL_USER must be a valid email address"),
     EMAIL_PASS: z.string().min(1, "EMAIL_PASS is required"),

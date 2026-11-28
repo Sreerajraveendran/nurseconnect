@@ -6,7 +6,7 @@ import RedisMock from "ioredis-mock";
 import { afterAll, describe, expect, it } from "vitest";
 import { setRedis } from "../src/config/redis.js";
 import { syncBlockedAccounts } from "../src/modules/internal/blockedAccounts.js";
-import { bearer, createAdmin, registerNurse, registerRecruiter, useTestApp } from "./helpers.js";
+import { bearer, createAdmin, createJob, registerNurse, registerRecruiter, useTestApp } from "./helpers.js";
 
 const redis = new RedisMock();
 setRedis(redis);
@@ -74,5 +74,47 @@ describe("blocked-accounts set", () => {
     await redis.sadd("auth:blocked", "64b000000000000000000000"); // stale entry
     await syncBlockedAccounts();
     expect(await redis.smembers("auth:blocked")).toEqual([nurse.id]);
+  });
+});
+
+describe("payout profile (for the payments service)", () => {
+  it("reads and writes a nurse's Stripe account id on the nurse record", async () => {
+    const nurse = await registerNurse(api);
+
+    const before = await api().get(`/internal/nurses/${nurse.id}/payout-profile`).set(internal());
+    expect(before.status).toBe(200);
+    expect(before.body).toEqual({ id: nurse.id, name: expect.any(String), email: nurse.email, stripeAccountId: null });
+
+    await api()
+      .put(`/internal/nurses/${nurse.id}/stripe-account`).set(internal())
+      .send({ stripeAccountId: "acct_123" }).expect(200);
+    const after = await api().get(`/internal/nurses/${nurse.id}/payout-profile`).set(internal());
+    expect(after.body.stripeAccountId).toBe("acct_123");
+    // Still visible to the nurse's own profile, which the frontend reads.
+    expect((await api().get("/nurse/me").set(bearer(nurse.token))).body.data.stripeAccountId).toBe("acct_123");
+  });
+
+  it("404s an unknown nurse and needs the internal token", async () => {
+    const missing = "64b000000000000000000000";
+    expect((await api().get(`/internal/nurses/${missing}/payout-profile`).set(internal())).status).toBe(404);
+    expect((await api().put(`/internal/nurses/${missing}/stripe-account`).set(internal()).send({ stripeAccountId: "acct_x" })).status).toBe(404);
+    expect((await api().get(`/internal/nurses/${missing}/payout-profile`)).status).toBe(404);
+  });
+});
+
+describe("POST /internal/jobs/lookup", () => {
+  it("returns jobs by id or owner with the public fields only", async () => {
+    const hospital = await registerRecruiter(api, "hospital");
+    const job = await createJob(api, hospital.token);
+
+    const byId = await api().post("/internal/jobs/lookup").set(internal()).send({ ids: [job._id] });
+    expect(byId.status).toBe(200);
+    expect(byId.body.jobs).toEqual([
+      { _id: job._id, title: job.title, location: job.location, salary: job.salary, date: job.date, user: hospital.id },
+    ]);
+
+    const byOwner = await api().post("/internal/jobs/lookup").set(internal()).send({ ownerIds: [hospital.id] });
+    expect(byOwner.body.jobs.map((j) => j._id)).toEqual([job._id]);
+    expect((await api().post("/internal/jobs/lookup").send({ ids: [job._id] })).status).toBe(404);
   });
 });

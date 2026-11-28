@@ -26,7 +26,6 @@ import Application from "../modules/applications/applications.model.js";
 import Notification from "../modules/notifications/notifications.model.js";
 import Confirmation from "../modules/confirmations/confirmations.model.js";
 import Attendance from "../modules/attendance/attendance.model.js";
-import Payment from "../modules/payments/payments.model.js";
 
 const DEMO_DOMAIN = "demo.nurseconnect.test";
 const DEMO_PASSWORD = "Demo@12345";
@@ -133,9 +132,7 @@ async function clean() {
   await record("confirmations", Confirmation.deleteMany({ notificationdata: { $in: applicationIds } }));
   await record("notifications", Notification.deleteMany({ _id: { $in: notificationIds } }));
   await record("applications", Application.deleteMany({ _id: { $in: applicationIds } }));
-  await record("payments", Payment.deleteMany({
-    $or: [{ user: { $in: userIds } }, { nurse: { $in: nurseIds } }],
-  }));
+  // Payments belong to the payments service, whose own seeder cleans them up.
   // Reviews, complaints and certificate requests belong to the trust service,
   // whose own seeder (services/trust) cleans them up.
   await record("jobs", Job.deleteMany({ _id: { $in: jobIds } }));
@@ -481,31 +478,7 @@ async function seed() {
   }
   created.attendance = attendance.length;
 
-  // --- payments ----------------------------------------------------------
-  // Local records only: these ids do not exist in Stripe, so the payment
-  // history screen has content but "sync status" will not resolve them.
-  created.payments = (
-    await Payment.create([
-      {
-        user: users.stmary._id,
-        job: jobs[0]._id,
-        nurse: nurses.asha._id,
-        amount: 2800,
-        currency: "inr",
-        paymentIntentId: "pi_demo_seeded_0001",
-        status: "succeeded",
-      },
-      {
-        user: users.cityclinic._id,
-        job: jobs[3]._id,
-        nurse: nurses.brian._id,
-        amount: 1600,
-        currency: "inr",
-        paymentIntentId: "pi_demo_seeded_0002",
-        status: "processing",
-      },
-    ])
-  ).length;
+  // Payment history is seeded by the payments service (services/payments).
 
   // Reviews, complaints and certificate requests are seeded by the trust
   // service (services/trust: npm run seed:demo) against these accounts.

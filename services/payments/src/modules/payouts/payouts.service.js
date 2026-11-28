@@ -1,7 +1,7 @@
 import stripe from "../../config/stripe.js";
 import env from "../../config/env.js";
 import { logger, ApiError } from "@nurseconnect/common";
-import * as nursesService from "../nurses/nurses.service.js";
+import { attachStripeAccount, findPayoutProfile } from "../../clients/identity.js";
 
 /**
  * Creates (or reuses) the nurse's Stripe Express account and returns an
@@ -9,7 +9,7 @@ import * as nursesService from "../nurses/nurses.service.js";
  * connected account for the same nurse orphans any balance on the first.
  */
 export async function createOnboardingLink(nurseId) {
-  const nurse = await nursesService.findPayoutProfile(nurseId);
+  const nurse = await findPayoutProfile(nurseId);
   if (!nurse) throw ApiError.notFound("Nurse not found");
 
   let accountId = nurse.stripeAccountId;
@@ -26,7 +26,7 @@ export async function createOnboardingLink(nurseId) {
     });
 
     accountId = account.id;
-    await nursesService.attachStripeAccount(nurseId, accountId);
+    await attachStripeAccount(nurseId, accountId);
     logger.info(`Created Stripe account ${accountId} for nurse ${nurseId}`);
   }
 
@@ -41,7 +41,7 @@ export async function createOnboardingLink(nurseId) {
 }
 
 export async function getAccountOverview(nurseId) {
-  const nurse = await nursesService.findPayoutProfile(nurseId);
+  const nurse = await findPayoutProfile(nurseId);
   if (!nurse?.stripeAccountId) {
     throw ApiError.notFound("Stripe account not found");
   }
@@ -56,7 +56,7 @@ export async function getAccountOverview(nurseId) {
 }
 
 export async function createLoginLink(nurseId) {
-  const nurse = await nursesService.findPayoutProfile(nurseId);
+  const nurse = await findPayoutProfile(nurseId);
   if (!nurse?.stripeAccountId) {
     throw ApiError.notFound("Stripe account not found");
   }
