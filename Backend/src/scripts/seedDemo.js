@@ -27,9 +27,6 @@ import Notification from "../modules/notifications/notifications.model.js";
 import Confirmation from "../modules/confirmations/confirmations.model.js";
 import Attendance from "../modules/attendance/attendance.model.js";
 import Payment from "../modules/payments/payments.model.js";
-import Review from "../modules/reviews/reviews.model.js";
-import Complaint from "../modules/complaints/complaints.model.js";
-import ExperienceRequest from "../modules/experience/experience.model.js";
 
 const DEMO_DOMAIN = "demo.nurseconnect.test";
 const DEMO_PASSWORD = "Demo@12345";
@@ -139,13 +136,8 @@ async function clean() {
   await record("payments", Payment.deleteMany({
     $or: [{ user: { $in: userIds } }, { nurse: { $in: nurseIds } }],
   }));
-  await record("reviews", Review.deleteMany({
-    $or: [{ user: { $in: userIds } }, { nurse: { $in: nurseIds } }],
-  }));
-  await record("complaints", Complaint.deleteMany({
-    $or: [{ user: { $in: userIds } }, { nurse: { $in: nurseIds } }],
-  }));
-  await record("certificateRequests", ExperienceRequest.deleteMany({ nurse: { $in: nurseIds } }));
+  // Reviews, complaints and certificate requests belong to the trust service,
+  // whose own seeder (services/trust) cleans them up.
   await record("jobs", Job.deleteMany({ _id: { $in: jobIds } }));
   await record("nurses", Nurse.deleteMany({ _id: { $in: nurseIds } }));
   await record("users", User.deleteMany({ _id: { $in: userIds } }));
@@ -202,6 +194,9 @@ const ACCOUNTS = {
     address: "Panampilly Nagar, Kochi 682036",
   },
 };
+
+/** How long ago each demo nurse joined, in months (see the backdating in seed()). */
+const DEMO_TENURE_MONTHS = { asha: 10, brian: 7, chitra: 5, daniel: 2 };
 
 const NURSES = [
   {
@@ -325,6 +320,17 @@ async function seed() {
     });
   }
   created.nurses = Object.keys(nurses).length;
+
+  // Backdate when each nurse joined. The experience certificate states the
+  // tenure "from <joined> to <requested>", so a join date of today would make
+  // every demo certificate cover a single day. Written through the raw
+  // collection because Mongoose's timestamps overwrite createdAt on save.
+  for (const [handle, monthsAgo] of Object.entries(DEMO_TENURE_MONTHS)) {
+    if (!nurses[handle]) continue;
+    const joined = new Date();
+    joined.setMonth(joined.getMonth() - monthsAgo);
+    await Nurse.collection.updateOne({ _id: nurses[handle]._id }, { $set: { createdAt: joined } });
+  }
 
   // --- job postings ------------------------------------------------------
   const jobSpecs = [
@@ -501,65 +507,8 @@ async function seed() {
     ])
   ).length;
 
-  // --- reviews -----------------------------------------------------------
-  created.reviews = (
-    await Review.create([
-      {
-        user: users.stmary._id,
-        nurse: nurses.asha._id,
-        rating: 5,
-        review: "Excellent ICU handover and very thorough charting. Would book again.",
-      },
-      {
-        user: users.cityclinic._id,
-        nurse: nurses.brian._id,
-        rating: 4,
-        review: "Punctual and patient with the family. Good communication throughout.",
-      },
-      {
-        user: users.rahul._id,
-        nurse: nurses.chitra._id,
-        rating: 5,
-        review: "Wonderful with our toddler. Calm and reassuring.",
-      },
-    ])
-  ).length;
-
-  // --- complaints --------------------------------------------------------
-  created.complaints = (
-    await Complaint.create([
-      {
-        complaint:
-          "The shift timing shown on the posting did not match what we were told on arrival.",
-        nurse: nurses.brian._id,
-        images: [],
-        read: null,
-      },
-      {
-        complaint: "Payment for the 14th shift is still showing as processing after a week.",
-        user: users.rahul._id,
-        images: [],
-        read: true,
-      },
-    ])
-  ).length;
-
-  // --- certificate requests ---------------------------------------------
-  created.certificateRequests = (
-    await ExperienceRequest.create([
-      {
-        nurse: nurses.asha._id,
-        email: emailFor("asha"),
-        optionaldata: "Requesting an experience certificate covering Jan-Jun for a visa application.",
-        certificate: writeCertificate("asha-experience", "Experience Certificate", "Asha Nair"),
-      },
-      {
-        nurse: nurses.chitra._id,
-        email: emailFor("chitra"),
-        optionaldata: "Needed for a paediatric specialisation course application.",
-      },
-    ])
-  ).length;
+  // Reviews, complaints and certificate requests are seeded by the trust
+  // service (services/trust: npm run seed:demo) against these accounts.
 
   return { created, users, nurses };
 }

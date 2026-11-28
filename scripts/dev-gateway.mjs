@@ -1,0 +1,68 @@
+/**
+ * Local stand-in for the nginx gateway, for `npm run dev` without Docker.
+ * Mirrors the prefix routing in services/gateway/nginx.conf: the browser keeps
+ * calling one URL (http://localhost:5000) and each prefix goes to the process
+ * that owns it.
+ *
+ *   DEV_GATEWAY_PORT  (5000)                   where the browser connects
+ *   API_URL           (http://localhost:5001)  the monolith / identity
+ *   TRUST_URL         (http://localhost:5002)  the trust service
+ */
+import http from "node:http";
+
+const PORT = Number(process.env.DEV_GATEWAY_PORT ?? 5000);
+const API = new URL(process.env.API_URL ?? "http://localhost:5001");
+const TRUST = new URL(process.env.TRUST_URL ?? "http://localhost:5002");
+
+/** Prefix -> upstream. Keep in step with services/gateway/nginx.conf. */
+const ROUTES = [
+  ["/ratings", TRUST],
+  ["/complaint", TRUST],
+  ["/certificate", TRUST],
+];
+
+function upstreamFor(path) {
+  for (const [prefix, target] of ROUTES) {
+    if (path === prefix || path.startsWith(`${prefix}/`) || path.startsWith(`${prefix}?`)) return target;
+  }
+  return API;
+}
+
+function sendJson(res, status, body) {
+  res.writeHead(status, { "content-type": "application/json" });
+  res.end(JSON.stringify(body));
+}
+
+http
+  .createServer((req, res) => {
+    if (req.url.startsWith("/internal")) {
+      return sendJson(res, 404, { success: false, message: "Not found" });
+    }
+
+    const target = upstreamFor(req.url);
+    const upstream = http.request(
+      {
+        hostname: target.hostname,
+        port: target.port,
+        path: req.url,
+        method: req.method,
+        headers: { ...req.headers, "x-forwarded-for": req.socket.remoteAddress },
+      },
+      (response) => {
+        res.writeHead(response.statusCode, response.headers);
+        response.pipe(res);
+      },
+    );
+
+    upstream.on("error", () => {
+      if (!res.headersSent) {
+        sendJson(res, 503, { success: false, message: "Service temporarily unavailable" });
+      } else {
+        res.destroy();
+      }
+    });
+    req.pipe(upstream);
+  })
+  .listen(PORT, () => {
+    console.log(`dev gateway on http://localhost:${PORT} -> api ${API.origin}, trust ${TRUST.origin}`);
+  });

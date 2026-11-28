@@ -8,23 +8,27 @@
   "workspaces": [
     "packages/*",
     "Backend",
+    "services/trust",
     "Frontend"
   ],
   "engines": {
     "node": ">=20"
   },
   "scripts": {
-    "dev": "concurrently -n api,web -c cyan,magenta \"npm:dev:api\" \"npm:dev:web\"",
-    "dev:api": "npm run dev --workspace=backend",
+    "dev": "concurrently -n gw,api,trust,web -c gray,cyan,yellow,magenta \"npm:dev:gateway\" \"npm:dev:api\" \"npm:dev:trust\" \"npm:dev:web\"",
+    "dev:api": "cross-env PORT=5001 npm run dev --workspace=backend",
     "dev:web": "npm run dev --workspace=frontend",
     "build": "npm run build --workspace=frontend",
     "start": "npm run start --workspace=backend",
     "lint": "npm run lint --workspaces --if-present",
     "seed:admin": "npm run seed:admin --workspace=backend",
-    "seed:demo": "npm run seed:demo --workspace=backend",
-    "test": "npm run test --workspace=backend"
+    "seed:demo": "npm run seed:demo --workspace=trust -- --clean && npm run seed:demo --workspace=backend && npm run seed:demo --workspace=trust",
+    "test": "npm run test --workspace=backend && npm run test --workspace=trust",
+    "dev:trust": "cross-env PORT=5002 npm run dev --workspace=trust",
+    "dev:gateway": "node scripts/dev-gateway.mjs"
   },
   "devDependencies": {
-    "concurrently": "^9.1.2"
+    "concurrently": "^9.1.2",
+    "cross-env": "^7.0.3"
   }
 }

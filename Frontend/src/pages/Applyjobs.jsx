@@ -21,6 +21,7 @@ import { useApplicationStore, useNotificationStore } from "../store";
 import Footer from "../components/Footer";
 import Loading from "../components/Loading";
 
+import usePolling from "../hooks/usePolling.js";
 delete L.Icon.Default.prototype._getIconUrl;
 L.Icon.Default.mergeOptions({
   iconRetinaUrl: markerIcon2x,
@@ -58,20 +59,8 @@ function Applyjobs() {
   const { fechallApplications, applicationData } = useApplicationStore()
   const { allnotifications, getNotifications } = useNotificationStore();
 
-  useEffect(() => {
-    const intervalId = setInterval(() => {
-      fechallApplications();
-    }, 1000);
-
-    return () => clearInterval(intervalId);
-  }, [fechallApplications]);
-  useEffect(() => {
-    const interval = setInterval(() => {
-      getNotifications();
-    }, 1000);
-
-    return () => clearInterval(interval);
-  }, []);
+  usePolling(fechallApplications);
+  usePolling(getNotifications);
 
 
   const experience = () => {

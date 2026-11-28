@@ -1,5 +1,5 @@
 import User from "./users.model.js";
-import { ApiError } from "@nurseconnect/common";
+import { ApiError, setAccountBlocked } from "@nurseconnect/common";
 import { signAccessToken } from "../../utils/token.js";
 
 const UPDATABLE_FIELDS = ["name", "email", "number", "location", "address", "image"];
@@ -68,6 +68,8 @@ export async function updateProfile(id, updates) {
 export async function setBlocked(id, block) {
   const user = await User.findByIdAndUpdate(id, { block }, { new: true });
   if (!user) throw ApiError.notFound("User not found");
+  // Other services enforce blocks from the shared set, not this database.
+  await setAccountBlocked(user._id, user.block);
   return user;
 }
 
@@ -77,4 +79,21 @@ export function listAll() {
 
 export function countByRole(role) {
   return User.countDocuments({ role });
+}
+
+/** Fields other services may read about a recruiter, hospital or admin. */
+export const PUBLIC_PROFILE_FIELDS = "name email image role";
+
+/** Batch read for other services (via /internal). Never includes the hash. */
+export function findPublicProfiles({ ids = [], emails = [] }) {
+  const or = [];
+  if (ids.length) or.push({ _id: { $in: ids } });
+  if (emails.length) or.push({ email: { $in: emails } });
+  if (!or.length) return [];
+  return User.find({ $or: or }).select(PUBLIC_PROFILE_FIELDS).lean();
+}
+
+export async function listBlockedIds() {
+  const rows = await User.find({ block: true }).select("_id").lean();
+  return rows.map((row) => String(row._id));
 }

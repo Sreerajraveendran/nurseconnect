@@ -39,6 +39,7 @@ import UserProfile from "./pages/UserProfile";
 import AdminHospital from "./pages/AdminHospital";
 import Landing from "./pages/Landing";
 import AdminComplaint from "./pages/AdminComplaints";
+import AdminLogin from "./pages/AdminLogin";
 import About from "./pages/About";
 import AgreementPage from "./pages/AgreementPage";
 import AgreementPayment from "./components/AgreementPayment";
@@ -96,8 +97,10 @@ function App() {
           <Route path="/nursepay" element={<NursePayment />} />
         </Route>
 
-        {/* Admin console - previously a public route with no guard at all */}
-        <Route element={<ProtectedRoute allow={[ROLES.ADMIN]} />}>
+        {/* Admin console - previously a public route with no guard at all.
+            Signed-out (or non-admin) visitors are sent to the admin sign-in. */}
+        <Route path="/admin-login" element={<AdminLogin />} />
+        <Route element={<ProtectedRoute allow={[ROLES.ADMIN]} redirectTo="/admin-login" />}>
           <Route path="Admin" element={<Admin />} >
             <Route path="nurse" element={<AdminNurse />} />
             <Route path="users" element={<AdminUsers />} />

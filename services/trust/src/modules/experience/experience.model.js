@@ -1,10 +1,10 @@
 import mongoose from "mongoose";
 
+/** `nurse` is an identity-service account id (see reviews.model.js). */
 const experienceSchema = new mongoose.Schema(
   {
     nurse: {
       type: mongoose.Schema.Types.ObjectId,
-      ref: "Nurse",
       required: true,
       index: true,
     },

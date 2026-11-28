@@ -103,20 +103,14 @@ describe("S3 storage driver", () => {
     expect(Buffer.from(res.body).equals(PNG)).toBe(true);
   });
 
-  it("stores nurse certificates and complaint images under the same keys as disk mode", async () => {
+  it("stores nurse certificates under the same keys as disk mode", async () => {
     const nurse = await registerNurse(api);
     const updated = await api()
       .put(`/nurse/update/${nurse.id}`).set(bearer(nurse.token))
       .attach("Nursingcertificate", PNG, "cert.png");
-    expect(bucket.has(updated.body.data.Nursingcertificate)).toBe(true);
-
-    const complaint = await api()
-      .post("/complaint/create").set(bearer(nurse.token))
-      .field("complaint", "x").attach("images", PNG, "p.png");
-    const stored = complaint.body.data.images[0];
-    expect(stored).toMatch(/^uploads\//);
-    expect(bucket.has(stored.replace("uploads/", ""))).toBe(true);
-    expect((await api().get(`/${stored}`)).status).toBe(200);
+    const key = updated.body.data.Nursingcertificate;
+    expect(bucket.has(key)).toBe(true);
+    expect((await api().get(`/uploads/${key}`)).status).toBe(200);
   });
 
   it("404s missing objects and refuses keys that are not flat names", async () => {

@@ -1,17 +1,24 @@
 # Full local stack: gateway + API + MongoDB + Redis + object storage + SPA.
 #
 #   docker compose up --build          start everything
-#   docker compose exec -e NODE_ENV=development api npm run seed:demo   load demo data
+#   load demo data (trust rows are cleaned first, then reseeded after the accounts):
+#   docker compose exec -e NODE_ENV=development trust npm run seed:demo -- --clean
+#   docker compose exec -e NODE_ENV=development api   npm run seed:demo
+#   docker compose exec -e NODE_ENV=development trust npm run seed:demo
 #   docker compose exec api npm run migrate:uploads  copy old disk uploads into the bucket
 #   docker compose down                stop (volumes survive)
 #   docker compose down -v             stop and delete all data
 #
 # Configuration comes from .env at the repo root - copy .env.docker.example.
 #
-# Request path:  browser -> gateway (:5000) -> api -> mongo / redis / objectstore
+# Request path:  browser -> gateway (:5000) -> api | trust -> mongo / redis / objectstore
 # The gateway is the only published API port. It routes by path prefix (see
 # services/gateway/nginx.conf), which is where services are switched in as
 # they are extracted from the monolith.
+#
+# Services so far:
+#   api    the monolith - identity, jobs, shifts, payments (shrinks each phase)
+#   trust  reviews, complaints, certificates (Phase 1); own database nc_trust
 
 name: nurseconnect
 
@@ -21,6 +28,8 @@ services:
     restart: unless-stopped
     depends_on:
       api:
+        condition: service_started
+      trust:
         condition: service_started
     volumes:
       - ./services/gateway/nginx.conf:/etc/nginx/conf.d/default.conf:ro
@@ -123,6 +132,8 @@ services:
       EMAIL_USER: ${EMAIL_USER:?EMAIL_USER is required}
       EMAIL_PASS: ${EMAIL_PASS:?EMAIL_PASS is required}
       NUMVERIFY_ACCESS_KEY: ${NUMVERIFY_ACCESS_KEY:-}
+      # Lets other services call this one's /internal routes (account lookups).
+      INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:?INTERNAL_API_TOKEN is required - see .env.docker.example}
       MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-5}
       OTP_TTL_MINUTES: ${OTP_TTL_MINUTES:-10}
       LOG_LEVEL: ${LOG_LEVEL:-info}
@@ -143,6 +154,44 @@ services:
       # `npm run migrate:uploads` can copy them into the bucket; also backs
       # STORAGE_DRIVER=disk. Can be dropped once migrated.
       - uploads:/app/Backend/uploads
+
+  trust:
+    build:
+      context: .
+      dockerfile: services/trust/Dockerfile
+    restart: unless-stopped
+    stop_grace_period: 20s
+    init: true
+    depends_on:
+      mongo:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      objectstore:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: 5000
+      # Its own database. It never reads the monolith's (`portal`); account
+      # details come from IDENTITY_URL instead.
+      MONGODB_URI: mongodb://mongo:27017/nc_trust
+      REDIS_URL: redis://redis:6379
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required - see .env.docker.example}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173}
+      IDENTITY_URL: http://api:5000
+      INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:?INTERNAL_API_TOKEN is required - see .env.docker.example}
+      MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-5}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      STORAGE_DRIVER: ${STORAGE_DRIVER:-s3}
+      S3_ENDPOINT: http://objectstore:8333
+      S3_BUCKET: ${S3_BUCKET:-nurseconnect-uploads}
+      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID}
+      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY}
+      # Only for the one-off `npm run migrate:from-monolith`.
+      SOURCE_MONGODB_URI: mongodb://mongo:27017/portal
+    volumes:
+      # Shared with api, for STORAGE_DRIVER=disk only.
+      - uploads:/app/services/trust/uploads
 
   web:
     build:

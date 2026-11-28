@@ -14,6 +14,8 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 COPY Frontend/package.json Frontend/package.json
 COPY Backend/package.json Backend/package.json
+COPY packages/common/package.json packages/common/package.json
+COPY services/trust/package.json services/trust/package.json
 
 # Dev dependencies are required: vite is the build tool.
 RUN npm ci --workspace=frontend --include-workspace-root

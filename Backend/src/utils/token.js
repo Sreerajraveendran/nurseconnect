@@ -1,12 +1,14 @@
 import jwt from "jsonwebtoken";
+import { verifyAccessToken as verify } from "@nurseconnect/common";
 import env from "../config/env.js";
-import { ApiError } from "@nurseconnect/common";
 
 /**
- * Signs the access token. The payload deliberately carries only an id and a
- * role: it is the server's own claim about the caller, and everything else is
- * re-read from the database per request so a stale token cannot carry stale
- * privileges (a blocked user is rejected even with a valid token).
+ * Signs the access token. This service (identity) is the only issuer; every
+ * service verifies with the shared JWT_SECRET.
+ *
+ * The payload deliberately carries only an id and a role. Whether the account
+ * may still act (not blocked) is checked per request - against the database
+ * here, and against the shared blocked-accounts set in other services.
  */
 export function signAccessToken({ id, role }) {
   return jwt.sign({ sub: String(id), role }, env.JWT_SECRET, {
@@ -14,21 +16,6 @@ export function signAccessToken({ id, role }) {
   });
 }
 
-export function verifyAccessToken(token) {
-  try {
-    return jwt.verify(token, env.JWT_SECRET);
-  } catch (error) {
-    if (error.name === "TokenExpiredError") {
-      throw ApiError.unauthorized("Session expired, please sign in again");
-    }
-    throw ApiError.unauthorized("Invalid authentication token");
-  }
-}
+export const verifyAccessToken = (token) => verify(token, env.JWT_SECRET);
 
-/** Extracts a bearer token from the Authorization header, or null. */
-export function extractBearerToken(req) {
-  const header = req.headers.authorization;
-  if (!header?.startsWith("Bearer ")) return null;
-  const token = header.slice(7).trim();
-  return token.length > 0 ? token : null;
-}
+export { extractBearerToken } from "@nurseconnect/common";

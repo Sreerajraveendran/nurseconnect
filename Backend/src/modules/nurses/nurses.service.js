@@ -1,5 +1,5 @@
 import Nurse from "./nurses.model.js";
-import { ApiError, ROLES } from "@nurseconnect/common";
+import { ApiError, ROLES, setAccountBlocked } from "@nurseconnect/common";
 import { signAccessToken } from "../../utils/token.js";
 
 /**
@@ -82,7 +82,12 @@ async function setFlag(id, flag, value) {
 }
 
 export const setVerified = (id, verified) => setFlag(id, "verified", verified);
-export const setBlocked = (id, blocked) => setFlag(id, "blocked", blocked);
+export async function setBlocked(id, blocked) {
+  const nurse = await setFlag(id, "blocked", blocked);
+  // Other services enforce blocks from the shared set, not this database.
+  await setAccountBlocked(nurse._id, nurse.blocked);
+  return nurse;
+}
 export const setAgreement = (id, agreement) => setFlag(id, "agreement", agreement);
 
 export function listAll() {
@@ -114,4 +119,24 @@ export async function findPayoutProfile(id) {
 
 export async function attachStripeAccount(id, stripeAccountId) {
   return setFlag(id, "stripeAccountId", stripeAccountId);
+}
+
+/**
+ * Fields other services may read about a nurse. `createdAt` is the join date:
+ * the experience certificate states the tenure "from <joined> to <requested>".
+ */
+export const PUBLIC_PROFILE_FIELDS = "name email phone image verified experience createdAt";
+
+/** Batch read for other services (via /internal). Never includes the hash. */
+export function findPublicProfiles({ ids = [], emails = [] }) {
+  const or = [];
+  if (ids.length) or.push({ _id: { $in: ids } });
+  if (emails.length) or.push({ email: { $in: emails } });
+  if (!or.length) return [];
+  return Nurse.find({ $or: or }).select(PUBLIC_PROFILE_FIELDS).lean();
+}
+
+export async function listBlockedIds() {
+  const rows = await Nurse.find({ blocked: true }).select("_id").lean();
+  return rows.map((row) => String(row._id));
 }

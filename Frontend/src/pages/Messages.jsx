@@ -1,8 +1,9 @@
 import { BASE_URL } from "../config/env.js";
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { assets } from '../assets/assets';
 import { useNotificationStore, useNursedata } from '../store';
 
+import usePolling from "../hooks/usePolling.js";
 const Messages = () => {
     // BASE_URL now comes from src/config/env.js
     const [selectedMessage, setSelectedMessage] = useState(null);
@@ -11,13 +12,7 @@ const Messages = () => {
     const { allnotifications, getNotifications } = useNotificationStore();
     const nurse = useNursedata(state => state.Nurse);
 
-    useEffect(() => {
-        const interval = setInterval(() => {
-            getNotifications();
-        }, 1000);
-
-        return () => clearInterval(interval);
-    }, []);
+    usePolling(getNotifications);
 
 
     const handleSelectMessage = async (msg) => {

@@ -1,0 +1,52 @@
+import Redis from "ioredis";
+import logger from "./logger.js";
+
+/**
+ * The process's Redis connection, or null when no URL is configured.
+ *
+ * Redis holds the state every service instance must share: OTP codes,
+ * rate-limit counters and the set of blocked accounts. Without it, OTPs and
+ * rate limits fall back to process memory (fine for one local process only).
+ */
+let client = null;
+
+export function getRedis() {
+  return client;
+}
+
+/** For tests: inject a client (e.g. ioredis-mock) or reset to null. */
+export function setRedis(instance) {
+  client = instance;
+}
+
+export async function connectRedis({ url, isProduction = false } = {}) {
+  if (!url) {
+    const message =
+      "REDIS_URL is not set: OTP codes and rate limits are kept in process memory " +
+      "(fine for one local process, wrong for more than one instance)";
+    if (isProduction) logger.warn(message);
+    else logger.debug(message);
+    return null;
+  }
+
+  client = new Redis(url, {
+    lazyConnect: true,
+    // Fail a command quickly while Redis is down rather than hanging requests.
+    maxRetriesPerRequest: 2,
+    enableOfflineQueue: true,
+  });
+
+  client.on("error", (error) => logger.error("Redis error", error.message));
+  client.on("reconnecting", () => logger.warn("Redis reconnecting"));
+
+  await client.connect();
+  logger.info("Redis connected");
+  return client;
+}
+
+export async function disconnectRedis() {
+  if (!client) return;
+  await client.quit();
+  client = null;
+  logger.info("Redis connection closed");
+}

@@ -23,6 +23,7 @@ COPY package.json package-lock.json ./
 COPY Backend/package.json Backend/package.json
 COPY Frontend/package.json Frontend/package.json
 COPY packages/common/package.json packages/common/package.json
+COPY services/trust/package.json services/trust/package.json
 
 # --omit=dev drops nodemon and the root's concurrently.
 RUN npm ci --omit=dev --workspace=backend --workspace=@nurseconnect/common --include-workspace-root

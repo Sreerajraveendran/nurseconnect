@@ -15,6 +15,7 @@ Object.assign(process.env, {
   // Random per run: no secret-shaped value in the repo, and tokens from one run
   // are worthless in the next.
   JWT_SECRET: crypto.randomBytes(48).toString("hex"),
+  INTERNAL_API_TOKEN: crypto.randomBytes(32).toString("hex"),
   JWT_EXPIRES_IN: "1h",
   CORS_ORIGINS: "http://localhost:5173",
   STRIPE_SECRET_KEY: "sk_test_dummy",

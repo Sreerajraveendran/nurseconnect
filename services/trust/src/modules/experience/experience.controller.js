@@ -1,11 +1,19 @@
-import { asyncHandler } from "@nurseconnect/common";
+import { ApiError, asyncHandler } from "@nurseconnect/common";
 import * as experienceService from "./experience.service.js";
+import { findNurse } from "../../clients/identity.js";
+
+/** The caller's own email, from the identity service (no local account copy). */
+async function callerEmail(nurseId) {
+  const nurse = await findNurse(nurseId);
+  if (!nurse) throw ApiError.unauthorized("Account no longer exists");
+  return nurse.email;
+}
 
 export const create = asyncHandler(async (req, res) => {
   // The requesting nurse is the authenticated caller.
   const request = await experienceService.create({
     nurse: req.principal.id,
-    email: req.body.email ?? req.principal.account.email,
+    email: req.body.email ?? (await callerEmail(req.principal.id)),
     optionaldata: req.body.optionaldata,
   });
   res.status(201).json({ success: true, data: request });

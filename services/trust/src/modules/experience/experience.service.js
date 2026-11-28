@@ -1,14 +1,19 @@
 import ExperienceRequest from "./experience.model.js";
 import { ApiError, pick } from "@nurseconnect/common";
+import { attachAccounts } from "../../clients/identity.js";
 
 export function create(data) {
   return ExperienceRequest.create(data);
 }
 
-export function listAll() {
-  return ExperienceRequest.find({})
-    .populate("nurse", "name email phone image verified experience")
-    .sort({ createdAt: -1 });
+export async function listAll() {
+  const requests = await ExperienceRequest.find({}).sort({ createdAt: -1 });
+  return attachAccounts(requests, [
+    // createdAt: the certificate PDF's tenure starts at the nurse's join date
+    // (the original app populated the whole nurse; the narrowed field list
+    // had dropped it, printing "Invalid Date").
+    { path: "nurse", kind: "nurses", select: "name email phone image verified experience createdAt" },
+  ]);
 }
 
 /**

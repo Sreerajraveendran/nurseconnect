@@ -1,19 +1,13 @@
-import { useEffect } from 'react';
 import { useConfirmation, useNursedata } from '../store';
 import moment from 'moment';
 import { assets } from '../assets/assets';
 
+import usePolling from "../hooks/usePolling.js";
 const ConfirmationBoxes = () => {
     const { updateConfirmation, loading, error, getConfirms, allconfirmations } = useConfirmation();
     const nurse = useNursedata(state => state.Nurse);
 
-    useEffect(() => {
-        const interval = setInterval(() => {
-            getConfirms();
-        }, 500);
-
-        return () => clearInterval(interval);
-    }, [getConfirms]);
+    usePolling(getConfirms);
 
     const handleDecision = (id, confirms) => {
         updateConfirmation(id, { confirms, hidden: true });

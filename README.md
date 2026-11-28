@@ -4,12 +4,17 @@ A job portal connecting nurses with hospitals and recruiters: job postings and
 applications, shift attendance, Stripe payments and payouts, experience
 certificates, reviews and complaints, plus an admin console.
 
-Two workspaces in one repository:
+The backend is being split into microservices, one service per phase (see
+[Microservices](#microservices)). Workspaces in this repository:
 
-| Workspace   | Stack                                   | Dev URL                 |
-| ----------- | --------------------------------------- | ----------------------- |
-| `Backend/`  | Node + Express 5, Mongoose, Stripe, JWT  | `http://localhost:5000` |
-| `Frontend/` | React 19 + Vite, Zustand, Tailwind       | `http://localhost:5173` |
+| Workspace         | What it is                                                      | Dev URL                 |
+| ----------------- | --------------------------------------------------------------- | ----------------------- |
+| `Backend/`        | The monolith (identity, jobs, shifts, payments), shrinking each phase | behind the gateway |
+| `services/trust/` | Trust service: reviews, complaints, experience certificates     | behind the gateway      |
+| `packages/common/`| `@nurseconnect/common`, shared by every service                 | -                       |
+| `Frontend/`       | React 19 + Vite, Zustand, Tailwind                              | `http://localhost:5173` |
+
+The browser only ever talks to the gateway at `http://localhost:5000`.
 
 ## Prerequisites
 
@@ -24,8 +29,10 @@ npm install
 
 # 2. Create the env files
 cp Backend/.env.example Backend/.env
+cp services/trust/.env.example services/trust/.env
 cp Frontend/.env.example Frontend/.env
-#    then fill in Backend/.env - see "Configuration" below
+#    then fill in Backend/.env - see "Configuration" below - and copy its
+#    JWT_SECRET and INTERNAL_API_TOKEN into services/trust/.env
 
 # 3. Create the first admin account
 ADMIN_EMAIL=you@example.com ADMIN_PASSWORD=choose-a-strong-one npm run seed:admin
@@ -33,7 +40,7 @@ ADMIN_EMAIL=you@example.com ADMIN_PASSWORD=choose-a-strong-one npm run seed:admi
 # 4. (optional) Seed demo accounts and data to click through
 npm run seed:demo
 
-# 5. Run both servers
+# 5. Run everything: dev gateway (:5000), monolith (:5001), trust (:5002), web
 npm run dev
 ```
 
@@ -65,18 +72,23 @@ seeding again, so it can be re-run freely without touching real records. Pass
 
 | Command               | What it does                                        |
 | --------------------- | --------------------------------------------------- |
-| `npm run dev`         | Runs API and web together                           |
-| `npm run dev:api`     | API only                                            |
+| `npm run dev`         | Dev gateway, monolith, trust service and web together |
+| `npm run dev:gateway` | Node stand-in for the nginx gateway, on :5000       |
+| `npm run dev:api`     | Monolith only, on :5001                             |
+| `npm run dev:trust`   | Trust service only, on :5002                        |
 | `npm run dev:web`     | Web only                                            |
 | `npm run build`       | Production build of the frontend                    |
 | `npm start`           | Runs the API in production mode                     |
 | `npm run seed:admin`  | Creates or promotes the admin account               |
 | `npm run lint`        | Lints every workspace that defines a lint script    |
-| `npm test`            | Runs the API contract tests (in-memory MongoDB)     |
+| `npm test`            | Contract tests for the monolith and every service   |
 
 ### Tests
 
-`npm test` runs the API contract suite in [`Backend/test/`](Backend/test/) with
+`npm test` runs each workspace's suite: [`Backend/test/`](Backend/test/) and
+[`services/trust/test/`](services/trust/test/). The trust tests boot the trust
+service *and* the monolith in one process, talking over real HTTP exactly as in
+production. Both use
 Vitest and supertest. Each file starts its own in-memory MongoDB (downloaded on
 the first run), and Stripe and SMTP are replaced by in-memory fakes, so no
 services or credentials are needed. The suite pins the status codes and response
@@ -86,23 +98,26 @@ paths are covered with `ioredis-mock` and `aws-sdk-client-mock`.
 
 ## Running with Docker
 
-The stack runs as six containers. No local Node or MongoDB install is needed.
+The stack runs as seven containers. No local Node or MongoDB install is needed.
 
 | Service       | Image                         | Role                                              |
 | ------------- | ----------------------------- | ------------------------------------------------- |
 | `gateway`     | nginx (unprivileged)          | The only public API port; routes by path prefix   |
-| `api`         | `Backend/Dockerfile`          | The monolith, until services are extracted        |
+| `api`         | `Backend/Dockerfile`          | The monolith (identity, jobs, shifts, payments)   |
+| `trust`       | `services/trust/Dockerfile`   | Reviews, complaints, certificates; DB `nc_trust`  |
 | `mongo`       | `mongo:8`                     | Database                                          |
 | `redis`       | `redis:7.4-alpine`            | OTP codes and rate-limit counters                 |
 | `objectstore` | `chrislusf/seaweedfs:4.53`    | S3-compatible storage for uploads                 |
 | `web`         | `Frontend/Dockerfile`         | The built SPA behind nginx                        |
 
 ```bash
-cp .env.docker.example .env      # then fill in JWT_SECRET, Stripe, email and S3 values
+cp .env.docker.example .env      # then fill in JWT_SECRET, INTERNAL_API_TOKEN, Stripe, email and S3 values
 docker compose up --build
 
-# load the demo dataset (see the note on NODE_ENV below)
-docker compose exec -e NODE_ENV=development api npm run seed:demo
+# load the demo dataset (see the note on NODE_ENV below) - three steps, in order:
+docker compose exec -e NODE_ENV=development trust npm run seed:demo -- --clean
+docker compose exec -e NODE_ENV=development api   npm run seed:demo
+docker compose exec -e NODE_ENV=development trust npm run seed:demo
 ```
 
 The SPA is served at `http://localhost:5173` and the API, through the gateway,
@@ -114,6 +129,7 @@ at `http://localhost:5000`. The `api` container publishes no port of its own.
 | `docker compose logs -f api`           | Follow API logs                         |
 | `docker compose exec api sh`           | Shell into the API container            |
 | `docker compose exec api npm run migrate:uploads` | Copy pre-existing disk uploads into the bucket |
+| `docker compose exec trust npm run migrate:from-monolith` | One-off: copy reviews, complaints and certificates out of the monolith's database (safe to re-run) |
 | `docker compose down`                  | Stop; database and uploads survive      |
 | `docker compose down -v`               | Stop and **delete** all data            |
 
@@ -152,6 +168,42 @@ demo credentials are published in this README.
 Both images run as non-root (`node` and `nginx`), take all configuration at
 runtime, and define health checks. `docker compose ps` reports actual health, and
 the API drains in-flight requests on SIGTERM rather than being killed outright.
+
+## Microservices
+
+The monolith is split one service at a time; the app works after every step.
+
+| Phase | Service    | Owns                                             | Status  |
+| ----- | ---------- | ------------------------------------------------ | ------- |
+| 0     | -          | tests, shared package, gateway, Redis, storage   | done    |
+| 1     | `trust`    | `/ratings`, `/complaint`, `/certificate`         | done    |
+| 2     | `payments` | `/payment`, `/nursePay`                          | planned |
+| 3     | `shifts`   | `/notifications`, `/confirmation`, `/attendance` | planned |
+| 4     | `jobs`     | `/job`, `/api`                                   | planned |
+| 5     | `identity` | what remains: `/home`, `/nurse`, `/mail`, `/verif` | planned |
+
+How the services cooperate:
+
+- **One public entry point.** The gateway maps each path prefix to its owner
+  ([`nginx.conf`](services/gateway/nginx.conf); `npm run dev` uses
+  [`scripts/dev-gateway.mjs`](scripts/dev-gateway.mjs)). Extracting a service
+  changes one block there; the frontend's URLs never change.
+- **A database per service.** `trust` uses `nc_trust` and never reads the
+  monolith's `portal` database.
+- **Accounts stay with identity.** Other services store only account ids and
+  fetch names, images etc. from the identity service's
+  `POST /internal/accounts/lookup`, in one batched call per request. `/internal`
+  routes need the shared `INTERNAL_API_TOKEN` and are never exposed by the
+  gateway.
+- **Shared login.** Every service verifies the identity service's JWT with the
+  shared `JWT_SECRET`. Blocked accounts are refused everywhere immediately: the
+  identity service keeps their ids in a Redis set (`auth:blocked`) that the
+  other services check.
+- **Shared storage.** Every service writes uploads to the same bucket; `/uploads`
+  is served from one place.
+- **Failure isolation.** If `trust` is down, only its routes answer 503. If the
+  identity service is down, trust's list endpoints answer 503 while everything
+  that needs no account details keeps working.
 
 ## Configuration
 

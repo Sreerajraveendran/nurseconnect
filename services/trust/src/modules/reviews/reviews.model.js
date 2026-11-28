@@ -1,16 +1,19 @@
 import mongoose from "mongoose";
 
+/**
+ * `user` and `nurse` are ids of accounts owned by the identity service. There
+ * is no `ref`: they live in another database, and responses attach the
+ * account details through the identity client instead of populate().
+ */
 const reviewSchema = new mongoose.Schema(
   {
     user: {
       type: mongoose.Schema.Types.ObjectId,
-      ref: "User",
       required: true,
       index: true,
     },
     nurse: {
       type: mongoose.Schema.Types.ObjectId,
-      ref: "Nurse",
       required: true,
       index: true,
     },

@@ -9,10 +9,8 @@ import confirmationsRoutes from "./modules/confirmations/confirmations.routes.js
 import attendanceRoutes from "./modules/attendance/attendance.routes.js";
 import paymentsRoutes from "./modules/payments/payments.routes.js";
 import payoutsRoutes from "./modules/payouts/payouts.routes.js";
-import experienceRoutes from "./modules/experience/experience.routes.js";
-import reviewsRoutes from "./modules/reviews/reviews.routes.js";
-import complaintsRoutes from "./modules/complaints/complaints.routes.js";
 import { mailRouter, phoneRouter } from "./modules/verification/verification.routes.js";
+import internalRoutes from "./modules/internal/internal.routes.js";
 
 /**
  * Mount table for the whole API.
@@ -33,10 +31,12 @@ router.use("/confirmation", confirmationsRoutes);
 router.use("/attendance", attendanceRoutes);
 router.use("/payment", paymentsRoutes); //    charging for a shift
 router.use("/nursePay", payoutsRoutes); //    Stripe Connect payouts
-router.use("/certificate", experienceRoutes); // experience certificates
-router.use("/ratings", reviewsRoutes);
-router.use("/complaint", complaintsRoutes);
+// /ratings, /complaint and /certificate moved to the trust service
+// (services/trust); the gateway routes them there.
 router.use("/mail", mailRouter); //           email OTP
 router.use("/verif", phoneRouter); //         phone number validation
+
+// Service-to-service only: never routed by the gateway, token-guarded.
+router.use("/internal", internalRoutes);
 
 export default router;

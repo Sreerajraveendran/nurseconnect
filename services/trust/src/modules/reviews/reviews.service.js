@@ -1,5 +1,6 @@
 import Review from "./reviews.model.js";
 import { ApiError } from "@nurseconnect/common";
+import { attachAccounts } from "../../clients/identity.js";
 
 export async function create({ user, nurse, rating, review }) {
   const existing = await Review.findOne({ user, nurse });
@@ -10,15 +11,15 @@ export async function create({ user, nurse, rating, review }) {
   return Review.create({ user, nurse, rating, review });
 }
 
-export function listAll() {
-  return Review.find({})
-    .populate("user", "name email image role")
-    .populate("nurse", "name email image verified")
-    .sort({ createdAt: -1 });
+const REVIEWER = { path: "user", kind: "users", select: "name email image role" };
+const REVIEWED = { path: "nurse", kind: "nurses", select: "name email image verified" };
+
+export async function listAll() {
+  const reviews = await Review.find({}).sort({ createdAt: -1 });
+  return attachAccounts(reviews, [REVIEWER, REVIEWED]);
 }
 
-export function listForNurse(nurseId) {
-  return Review.find({ nurse: nurseId })
-    .populate("user", "name email image role")
-    .sort({ createdAt: -1 });
+export async function listForNurse(nurseId) {
+  const reviews = await Review.find({ nurse: nurseId }).sort({ createdAt: -1 });
+  return attachAccounts(reviews, [REVIEWER]);
 }

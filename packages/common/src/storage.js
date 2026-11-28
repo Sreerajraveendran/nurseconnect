@@ -14,8 +14,7 @@ import {
   S3Client,
 } from "@aws-sdk/client-s3";
 import { Upload } from "@aws-sdk/lib-storage";
-import { logger } from "@nurseconnect/common";
-import env from "./env.js";
+import logger from "./logger.js";
 
 /**
  * File storage for uploads, behind one interface with two drivers:
@@ -57,8 +56,8 @@ function setSafeHeaders(res) {
 }
 
 // ------------------------------------------------------------------- disk
-function diskDriver() {
-  const root = path.resolve(process.cwd(), env.UPLOAD_DIR);
+function diskDriver({ uploadDir = "uploads" } = {}) {
+  const root = path.resolve(process.cwd(), uploadDir);
 
   return {
     name: "disk",
@@ -102,21 +101,21 @@ function diskDriver() {
 }
 
 // --------------------------------------------------------------------- s3
-export function createS3Client() {
+export function createS3Client(s3 = {}) {
   return new S3Client({
-    region: env.S3_REGION,
-    endpoint: env.S3_ENDPOINT,
-    // MinIO serves buckets by path (http://minio:9000/bucket/key), not subdomain.
-    forcePathStyle: env.S3_FORCE_PATH_STYLE,
+    region: s3.region ?? "us-east-1",
+    endpoint: s3.endpoint,
+    // Local S3 servers serve buckets by path (http://host:port/bucket/key).
+    forcePathStyle: s3.forcePathStyle ?? true,
     credentials:
-      env.S3_ACCESS_KEY_ID && env.S3_SECRET_ACCESS_KEY
-        ? { accessKeyId: env.S3_ACCESS_KEY_ID, secretAccessKey: env.S3_SECRET_ACCESS_KEY }
+      s3.accessKeyId && s3.secretAccessKey
+        ? { accessKeyId: s3.accessKeyId, secretAccessKey: s3.secretAccessKey }
         : undefined, // fall back to the default AWS credential chain
   });
 }
 
-function s3Driver(client = createS3Client()) {
-  const Bucket = env.S3_BUCKET;
+function s3Driver({ s3 = {} } = {}, client = createS3Client(s3)) {
+  const Bucket = s3.bucket ?? "nurseconnect-uploads";
 
   return {
     name: "s3",
@@ -207,12 +206,16 @@ function s3Driver(client = createS3Client()) {
 }
 
 /**
- * Multer's storage engine must exist when route files are imported, so the
- * driver is chosen at import time from STORAGE_DRIVER. `init()` (mkdir or
- * create-bucket) is awaited separately by server.js before it listens.
+ * Picks the driver from `config.driver` ("disk" | "s3").
+ *
+ *   createStorage({ driver, uploadDir, s3: { endpoint, region, bucket,
+ *                   accessKeyId, secretAccessKey, forcePathStyle } })
+ *
+ * Multer's engine must exist when route files are imported, so services build
+ * this at import time; `init()` (mkdir / create bucket) is awaited at boot.
  */
-const storage = env.STORAGE_DRIVER === "s3" ? s3Driver() : diskDriver();
-
-export default storage;
+export function createStorage(config = {}) {
+  return config.driver === "s3" ? s3Driver(config) : diskDriver(config);
+}
 
 export { diskDriver, s3Driver };

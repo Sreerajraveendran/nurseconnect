@@ -13,3 +13,21 @@ export { default as logger } from "./logger.js";
 export { ROLES, authorize, authorizeSelfOrAdmin } from "./authorize.js";
 export { default as validate, objectId } from "./validate.js";
 export { createErrorHandler, notFoundHandler } from "./errors.js";
+
+// Platform: shared by every service process.
+export { optional, baseEnvSchema, loadEnv } from "./env.js";
+export { getRedis, setRedis, connectRedis, disconnectRedis } from "./redis.js";
+export { createRateLimiters } from "./rateLimit.js";
+export { createStorage, createS3Client, diskDriver, s3Driver, generateKey } from "./storage.js";
+export { UPLOAD_URL_PREFIX, publicPath, createUploaders } from "./upload.js";
+export {
+  extractBearerToken,
+  verifyAccessToken,
+  createAuthenticate,
+  principalFromClaims,
+  isAccountBlocked,
+  setAccountBlocked,
+  replaceBlockedAccounts,
+} from "./auth.js";
+export { INTERNAL_TOKEN_HEADER, requireInternalToken, createInternalClient } from "./internal.js";
+export { createServiceApp, connectMongo, disconnectMongo, runService } from "./service.js";

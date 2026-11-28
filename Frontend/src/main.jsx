@@ -7,6 +7,10 @@ import { AppContextProvider } from "./context/Appcontext.jsx";
 import { Elements } from "@stripe/react-stripe-js";
 import { loadStripe } from "@stripe/stripe-js";
 import { STRIPE_PUBLISHABLE_KEY } from "./config/env.js";
+import { installSessionGuard } from "./store/session.js";
+
+// A rejected token signs the user out everywhere, not just in the API client.
+installSessionGuard();
 
 // The publishable key is safe in the bundle, but it still belongs in config so
 // test and live deployments do not need a code change to switch accounts.
