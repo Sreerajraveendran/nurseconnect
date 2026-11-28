@@ -131,7 +131,8 @@ The stack runs as twelve containers. No local Node or MongoDB install is needed.
 | `web`         | `Frontend/Dockerfile`         | The built SPA behind nginx                        |
 
 ```bash
-cp .env.docker.example .env      # then fill in JWT_SECRET, INTERNAL_API_TOKEN, Stripe, email and S3 values
+cp .env.docker.example .env      # then fill in JWT_SECRET, INTERNAL_API_TOKEN, the MONGO_* passwords,
+                                 # Stripe, email and S3 values
 docker compose up --build
 
 # load the demo dataset (see the note on NODE_ENV below) - in this order:
@@ -217,9 +218,15 @@ How the services cooperate:
 - **One public entry point.** The gateway maps each path prefix to its owner
   ([`nginx.conf`](services/gateway/nginx.conf); `npm run dev` uses
   [`scripts/dev-gateway.mjs`](scripts/dev-gateway.mjs)).
-- **A database per service.** `identity` uses `portal` (the original
-  database, now holding only accounts), `jobs` `nc_jobs`, `trust` `nc_trust`,
-  `payments` `nc_payments`, `shifts` `nc_shifts`. No service reads another's.
+- **A database per service, enforced.** `identity` uses `portal` (the
+  original database, now holding only accounts), `jobs` `nc_jobs`, `trust`
+  `nc_trust`, `payments` `nc_payments`, `shifts` `nc_shifts`. MongoDB runs with
+  authentication on, and each service has its own login limited to its own
+  database (`MONGO_<SERVICE>_PASSWORD` in `.env`), so even a compromised
+  service cannot read or change another's data. The admin login
+  (`MONGO_ROOT_*`) is for maintenance only. Logins are created by
+  [`services/mongo/init-users.js`](services/mongo/init-users.js) - automatically
+  on a fresh volume, or by hand on an existing one (see the comment in it).
 - **Stripe lives in one place.** Only the payments service holds the Stripe
   secret key. A nurse's Stripe Connect account id stays on the nurse record
   (the frontend reads it from `/nurse/me`); payments reads and writes it
