@@ -7,7 +7,7 @@ import { useNotificationStore } from "../store"; // already in your project
 import Loading from "./Loading";
 import Popup from "./Popup";
 import { BASE_URL } from "../config/env.js";
-import usePolling from "../hooks/usePolling.js";
+import useLiveData from "../hooks/useLiveData.js";
 const Navbar = () => {
 
   const navigate = useNavigate();
@@ -24,7 +24,7 @@ const Navbar = () => {
   const setUser = useNursedata((state) => state.setUser);
   const { allnotifications, getNotifications } = useNotificationStore();
   const logout = useNursedata((state) => state.logout)
-  usePolling(getNotifications);
+  useLiveData(getNotifications, ["offer"]);
 
   const {
     setShowRecruiterLogin,

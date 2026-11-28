@@ -1,4 +1,5 @@
 import { onUnauthorized } from "../api/client.js";
+import { stopStream } from "../realtime/stream.js";
 import { useNursedata } from "./nurseStore.js";
 import { useUserdata } from "./userStore.js";
 
@@ -20,6 +21,7 @@ export function installSessionGuard() {
   installed = true;
 
   onUnauthorized(() => {
+    stopStream();
     useNursedata.getState().logout();
     useUserdata.getState().logout();
   });

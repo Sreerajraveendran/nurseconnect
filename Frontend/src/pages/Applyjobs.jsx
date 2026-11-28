@@ -21,7 +21,7 @@ import { useApplicationStore, useNotificationStore } from "../store";
 import Footer from "../components/Footer";
 import Loading from "../components/Loading";
 
-import usePolling from "../hooks/usePolling.js";
+import useLiveData from "../hooks/useLiveData.js";
 delete L.Icon.Default.prototype._getIconUrl;
 L.Icon.Default.mergeOptions({
   iconRetinaUrl: markerIcon2x,
@@ -57,10 +57,10 @@ function Applyjobs() {
   const applyToJob = useApplicationStore(state => state.applyToJob);
   const applyError = useApplicationStore(state => state.applyError);
   const { fechallApplications, applicationData } = useApplicationStore()
-  const { allnotifications, getNotifications } = useNotificationStore();
+  const { allnotifications } = useNotificationStore();
 
-  usePolling(fechallApplications);
-  usePolling(getNotifications);
+  useLiveData(fechallApplications, ["application"]);
+  // Notifications: kept live by the Navbar on this page (same store).
 
 
   const experience = () => {

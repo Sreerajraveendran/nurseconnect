@@ -1,4 +1,4 @@
-import { logger, runService } from "@nurseconnect/common";
+import { closeEvents, connectEvents, logger, runService } from "@nurseconnect/common";
 import env from "./config/env.js";
 import { connectDatabase, disconnectDatabase } from "./config/db.js";
 import { connectRedis, disconnectRedis } from "./config/redis.js";
@@ -15,10 +15,12 @@ runService({
       throw new Error("REDIS_URL is required in production (blocked-account enforcement)");
     }
     await connectRedis();
+    // Publishes change events for the realtime service.
+    await connectEvents({ url: env.RABBITMQ_URL, serviceName: "shifts", isProduction: env.isProduction });
     logger.info(`Applications from ${env.JOBS_URL}`);
   },
   async stop() {
-    await Promise.all([disconnectDatabase(), disconnectRedis()]);
+    await Promise.all([disconnectDatabase(), disconnectRedis(), closeEvents()]);
   },
   createApp,
 });

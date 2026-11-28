@@ -2,12 +2,12 @@ import { useConfirmation, useNursedata } from '../store';
 import moment from 'moment';
 import { assets } from '../assets/assets';
 
-import usePolling from "../hooks/usePolling.js";
+import useLiveData from "../hooks/useLiveData.js";
 const ConfirmationBoxes = () => {
     const { updateConfirmation, loading, error, getConfirms, allconfirmations } = useConfirmation();
     const nurse = useNursedata(state => state.Nurse);
 
-    usePolling(getConfirms);
+    useLiveData(getConfirms, ["confirmation"]);
 
     const handleDecision = (id, confirms) => {
         updateConfirmation(id, { confirms, hidden: true });

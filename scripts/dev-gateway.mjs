@@ -10,6 +10,7 @@
  *   PAYMENTS_URL      (http://localhost:5003)  the payments service
  *   SHIFTS_URL        (http://localhost:5004)  the shifts service
  *   JOBS_URL          (http://localhost:5005)  the jobs service
+ *   REALTIME_URL      (http://localhost:5006)  the realtime service
  */
 import http from "node:http";
 
@@ -19,6 +20,7 @@ const TRUST = new URL(process.env.TRUST_URL ?? "http://localhost:5002");
 const PAYMENTS = new URL(process.env.PAYMENTS_URL ?? "http://localhost:5003");
 const SHIFTS = new URL(process.env.SHIFTS_URL ?? "http://localhost:5004");
 const JOBS = new URL(process.env.JOBS_URL ?? "http://localhost:5005");
+const REALTIME = new URL(process.env.REALTIME_URL ?? "http://localhost:5006");
 
 /** Prefix -> upstream. Keep in step with services/gateway/nginx.conf. */
 const ROUTES = [
@@ -32,6 +34,7 @@ const ROUTES = [
   ["/attendance", SHIFTS],
   ["/job", JOBS],
   ["/api", JOBS],
+  ["/events", REALTIME],
 ];
 
 function upstreamFor(path) {
@@ -79,6 +82,6 @@ http
   .listen(PORT, () => {
     console.log(
       `dev gateway on http://localhost:${PORT} -> identity ${IDENTITY.origin}, trust ${TRUST.origin}, ` +
-        `payments ${PAYMENTS.origin}, shifts ${SHIFTS.origin}, jobs ${JOBS.origin}`,
+        `payments ${PAYMENTS.origin}, shifts ${SHIFTS.origin}, jobs ${JOBS.origin}, realtime ${REALTIME.origin}`,
     );
   });

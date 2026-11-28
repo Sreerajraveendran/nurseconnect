@@ -26,6 +26,7 @@ const PREFIXES = {
   trust: ["/ratings", "/complaint", "/certificate"],
   payments: ["/payment", "/nursePay"],
   shifts: ["/notifications", "/confirmation", "/attendance"],
+  realtime: ["/events"],
 };
 
 /**
@@ -55,6 +56,9 @@ const SERVICES = {
       [(await import("../services/payments/src/clients/identity.js")).setIdentityClient, "identity"],
       [(await import("../services/payments/src/clients/jobs.js")).setJobsClient, "jobs"],
     ],
+  },
+  realtime: {
+    load: () => import("../services/realtime/src/app.js"),
   },
   shifts: {
     load: () => import("../services/shifts/src/app.js"),
@@ -130,6 +134,8 @@ export function useSystem(names = []) {
     api,
     /** Requests straight to one service, bypassing the gateway. */
     app: (name) => request(apps[name]),
+    /** A service's base URL, for real HTTP clients (e.g. reading an SSE stream). */
+    url: (name) => `http://127.0.0.1:${servers[name].address().port}`,
     /** Takes a service offline (for failure tests). */
     stop: (name) => new Promise((resolve) => servers[name].close(() => resolve())),
   };

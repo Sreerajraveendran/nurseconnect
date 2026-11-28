@@ -24,6 +24,9 @@ export const baseEnvSchema = {
     z.string().regex(/^rediss?:\/\//, "REDIS_URL must start with redis:// or rediss://"),
   ),
 
+  // Event bus (RabbitMQ) - see events.js. Unset keeps events in-process.
+  RABBITMQ_URL: optional(z.string().regex(/^amqps?:\/\//, "RABBITMQ_URL must start with amqp:// or amqps://")),
+
   // Upload storage - see storage.js.
   STORAGE_DRIVER: z.enum(["disk", "s3"]).default("disk"),
   UPLOAD_DIR: z.string().default("uploads"),

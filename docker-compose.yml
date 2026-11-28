@@ -17,7 +17,8 @@
 #
 # Configuration comes from .env at the repo root - copy .env.docker.example.
 #
-# Request path:  browser -> gateway (:5000) -> identity | jobs | trust | payments | shifts -> mongo / redis / objectstore
+# Request path:  browser -> gateway (:5000) -> identity | jobs | trust | payments | shifts | realtime
+#                -> mongo / redis / objectstore / rabbitmq
 # The gateway is the only published API port. It routes by path prefix (see
 # services/gateway/nginx.conf), which is where services are switched in as
 # they were extracted from the monolith.
@@ -28,6 +29,7 @@
 #   payments  shift payments, Stripe Connect payouts (Phase 2); own database nc_payments
 #   shifts    shift offers (OTP), confirmations, attendance (Phase 3); own database nc_shifts
 #   jobs      job postings, applications (Phase 4); own database nc_jobs
+#   realtime  live browser updates (Server-Sent Events) from RabbitMQ events; no database
 
 name: nurseconnect
 
@@ -45,6 +47,8 @@ services:
       shifts:
         condition: service_started
       jobs:
+        condition: service_started
+      realtime:
         condition: service_started
     volumes:
       - ./services/gateway/nginx.conf:/etc/nginx/conf.d/default.conf:ro
@@ -72,6 +76,31 @@ services:
       timeout: 5s
       retries: 10
       start_period: 20s
+
+  # Message broker for change events between services (topic exchange
+  # "nurseconnect.events"). The realtime service turns them into live
+  # browser updates. Management UI: uncomment the port below, then open
+  # http://localhost:15672 with RABBITMQ_USER / RABBITMQ_PASSWORD.
+  rabbitmq:
+    image: rabbitmq:4.3.6-management-alpine
+    restart: unless-stopped
+    # RabbitMQ keys its data directory by node name, so keep the host name fixed.
+    hostname: rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-nurseconnect}
+      # Local default only - set RABBITMQ_PASSWORD in .env for anything shared.
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-nurseconnect-dev-only}
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    # ports:
+    #   - "15672:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+      # The first boot initialises the data volume and can take a minute.
+      start_period: 90s
 
   redis:
     image: redis:7.4-alpine
@@ -251,12 +280,16 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
     environment:
       NODE_ENV: production
       PORT: 5000
       # Its own database; never identity's `portal`.
       MONGODB_URI: mongodb://mongo:27017/nc_shifts
       REDIS_URL: redis://redis:6379
+      # Publishes change events (realtime updates).
+      RABBITMQ_URL: amqp://${RABBITMQ_USER:-nurseconnect}:${RABBITMQ_PASSWORD:-nurseconnect-dev-only}@rabbitmq:5672
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required - see .env.docker.example}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173}
       # Applications (with job, recruiter, nurse) come from the jobs service;
@@ -280,12 +313,16 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
     environment:
       NODE_ENV: production
       PORT: 5000
       # Its own database; never identity's `portal`.
       MONGODB_URI: mongodb://mongo:27017/nc_jobs
       REDIS_URL: redis://redis:6379
+      # Publishes change events (realtime updates).
+      RABBITMQ_URL: amqp://${RABBITMQ_USER:-nurseconnect}:${RABBITMQ_PASSWORD:-nurseconnect-dev-only}@rabbitmq:5672
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required - see .env.docker.example}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173}
       # Recruiter and nurse details come from identity.
@@ -295,6 +332,29 @@ services:
       LOG_LEVEL: ${LOG_LEVEL:-info}
       # Only for the one-off `npm run migrate:from-monolith`.
       SOURCE_MONGODB_URI: mongodb://mongo:27017/portal
+
+  realtime:
+    build:
+      context: .
+      dockerfile: services/realtime/Dockerfile
+    restart: unless-stopped
+    stop_grace_period: 20s
+    init: true
+    depends_on:
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: 5000
+      # No database: it holds browser connections, consumes events from
+      # RabbitMQ and keeps one-time stream tickets in Redis.
+      REDIS_URL: redis://redis:6379
+      RABBITMQ_URL: amqp://${RABBITMQ_USER:-nurseconnect}:${RABBITMQ_PASSWORD:-nurseconnect-dev-only}@rabbitmq:5672
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required - see .env.docker.example}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
 
   web:
     build:
@@ -314,5 +374,6 @@ services:
 
 volumes:
   mongo-data:
+  rabbitmq-data:
   object-data:
   uploads:

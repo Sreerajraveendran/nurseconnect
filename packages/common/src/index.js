@@ -33,3 +33,12 @@ export { INTERNAL_TOKEN_HEADER, requireInternalToken, createInternalClient } fro
 export { createServiceApp, connectMongo, disconnectMongo, runService } from "./service.js";
 export { attachRefs } from "./lookups.js";
 export { copyCollections } from "./migrate.js";
+export {
+  EXCHANGE,
+  topicMatches,
+  connectEvents,
+  resetEvents,
+  publishEvent,
+  subscribeEvents,
+  closeEvents,
+} from "./events.js";

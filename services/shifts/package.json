@@ -11,7 +11,8 @@
     "start": "node src/server.js",
     "test": "vitest run",
     "seed:demo": "node src/scripts/seedDemo.js",
-    "migrate:from-monolith": "node src/scripts/migrateFromMonolith.js"
+    "migrate:from-monolith": "node src/scripts/migrateFromMonolith.js",
+    "backfill:parties": "node src/scripts/backfillParties.js"
   },
   "dependencies": {
     "@nurseconnect/common": "1.0.0",

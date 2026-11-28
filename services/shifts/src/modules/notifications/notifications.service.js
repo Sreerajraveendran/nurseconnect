@@ -17,14 +17,13 @@ export function create(data) {
   return Notification.create(data);
 }
 
-/** `applicationIds`: only offers on these applications; null/undefined = all. */
-export async function listAll({ applicationIds } = {}) {
-  const filter = applicationIds ? { notificationdata: { $in: applicationIds } } : {};
+/** `filter`: which offers (see access.scopeFilter); omitted = all. */
+export async function listAll({ filter = {} } = {}) {
   const notifications = await Notification.find(filter).sort({ createdAt: -1 });
   return attachRefs(notifications, [APPLICATION_REF]);
 }
 
-async function setField(id, field, value) {
+export async function setField(id, field, value) {
   const notification = await Notification.findByIdAndUpdate(
     id,
     { [field]: value },

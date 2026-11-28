@@ -1,7 +1,9 @@
 import mongoose from "mongoose";
+import { partyFields } from "../parties.js";
 
 const notificationSchema = new mongoose.Schema(
   {
+    ...partyFields,
     // The application this shift offer answers - owned by the jobs module, in
     // another database, so no `ref`: details come from the jobs client.
     notificationdata: {

@@ -11,6 +11,7 @@ The backend is a set of microservices behind one gateway (see
 | ----------------- | --------------------------------------------------------------- | ----------------------- |
 | `services/identity/` | Identity service: accounts, login, email OTP, uploads        | behind the gateway      |
 | `services/jobs/`  | Jobs service: job postings and applications                     | behind the gateway      |
+| `services/realtime/` | Realtime service: live updates to browsers (Server-Sent Events) | behind the gateway   |
 | `services/trust/` | Trust service: reviews, complaints, experience certificates     | behind the gateway      |
 | `services/payments/` | Payments service: shift payments, Stripe Connect payouts     | behind the gateway      |
 | `services/shifts/` | Shifts service: shift offers (OTP), confirmations, attendance  | behind the gateway      |
@@ -36,6 +37,7 @@ cp services/trust/.env.example services/trust/.env
 cp services/payments/.env.example services/payments/.env
 cp services/shifts/.env.example services/shifts/.env
 cp services/jobs/.env.example services/jobs/.env
+cp services/realtime/.env.example services/realtime/.env
 cp Frontend/.env.example Frontend/.env
 #    then fill in services/identity/.env - see "Configuration" below - and copy its
 #    JWT_SECRET and INTERNAL_API_TOKEN into each service .env file; the
@@ -48,7 +50,7 @@ ADMIN_EMAIL=you@example.com ADMIN_PASSWORD=choose-a-strong-one npm run seed:admi
 npm run seed:demo
 
 # 5. Run everything: dev gateway (:5000), identity (:5001), trust (:5002),
-#    payments (:5003), shifts (:5004), jobs (:5005), web
+#    payments (:5003), shifts (:5004), jobs (:5005), realtime (:5006), web
 npm run dev
 ```
 
@@ -87,6 +89,7 @@ seeding again, so it can be re-run freely without touching real records. Pass
 | `npm run dev:payments`| Payments service only, on :5003                     |
 | `npm run dev:shifts`  | Shifts service only, on :5004                       |
 | `npm run dev:jobs`    | Jobs service only, on :5005                         |
+| `npm run dev:realtime`| Realtime service only, on :5006                     |
 | `npm run dev:web`     | Web only                                            |
 | `npm run build`       | Production build of the frontend                    |
 | `npm start`           | Runs the API in production mode                     |
@@ -110,13 +113,15 @@ paths are covered with `ioredis-mock` and `aws-sdk-client-mock`.
 
 ## Running with Docker
 
-The stack runs as ten containers. No local Node or MongoDB install is needed.
+The stack runs as twelve containers. No local Node or MongoDB install is needed.
 
 | Service       | Image                         | Role                                              |
 | ------------- | ----------------------------- | ------------------------------------------------- |
 | `gateway`     | nginx (unprivileged)          | The only public API port; routes by path prefix   |
 | `identity`    | `services/identity/Dockerfile`| Accounts, login, OTP, `/uploads`; DB `portal`     |
 | `jobs`        | `services/jobs/Dockerfile`    | Job postings, applications; DB `nc_jobs`          |
+| `realtime`    | `services/realtime/Dockerfile`| Live updates to browsers (SSE); no database       |
+| `rabbitmq`    | `rabbitmq:4.3.6-management-alpine` | Message broker for change events between services |
 | `trust`       | `services/trust/Dockerfile`   | Reviews, complaints, certificates; DB `nc_trust`  |
 | `payments`    | `services/payments/Dockerfile`| Payments, Stripe payouts; DB `nc_payments`        |
 | `shifts`      | `services/shifts/Dockerfile`  | Shift offers, confirmations, attendance; DB `nc_shifts` |
@@ -154,6 +159,7 @@ at `http://localhost:5000`. No service container publishes a port of its own.
 | `docker compose exec payments npm run migrate:from-monolith` | One-off: copy payment records out of the monolith's database (safe to re-run) |
 | `docker compose exec shifts npm run migrate:from-monolith` | One-off: copy shift offers, confirmations and attendance out of the monolith's database (safe to re-run) |
 | `docker compose exec jobs npm run migrate:from-monolith` | One-off: copy job postings and applications out of the monolith's database (safe to re-run) |
+| `docker compose exec shifts npm run backfill:parties` | One-off: store nurse and hospital ids on shift records created before realtime (safe to re-run) |
 | `docker compose down`                  | Stop; database and uploads survive      |
 | `docker compose down -v`               | Stop and **delete** all data            |
 
@@ -231,6 +237,16 @@ How the services cooperate:
   other services check.
 - **Shared storage.** Every service writes uploads to the same bucket; `/uploads`
   is served from one place.
+- **Live updates.** When a shift offer, confirmation, attendance record or
+  application changes, its service publishes an event (ids only) to the
+  RabbitMQ topic exchange `nurseconnect.events`. The realtime service consumes
+  them and pushes a "changed" signal over Server-Sent Events to exactly the
+  nurse and hospital involved (and admins); their screens then re-fetch through
+  the normal, access-checked APIs. Browsers open the stream with a one-time,
+  60-second ticket (`POST /events/ticket`), so the login token never appears in
+  a URL. A 60 s fallback refresh covers a dropped connection. See
+  [`useLiveData`](Frontend/src/hooks/useLiveData.js) and
+  [`packages/common/src/events.js`](packages/common/src/events.js).
 - **Failure isolation.** If `trust` is down, only its routes answer 503. If the
   identity service is down, trust's list endpoints answer 503 while everything
   that needs no account details keeps working.

@@ -1,6 +1,6 @@
 import Attendance from "./attendance.model.js";
-// The offers attendance hangs off (populated locally, and used for scoping).
-import Notification from "../notifications/notifications.model.js";
+// Registers the Notification model that attendance populates locally.
+import "../notifications/notifications.model.js";
 import { ApiError, attachRefs } from "@nurseconnect/common";
 import { APPLICATION_FIELDS, NURSE_FIELDS, applicationsLoader } from "../../clients/jobs.js";
 
@@ -27,13 +27,8 @@ export function create(data) {
   return Attendance.create(data);
 }
 
-/** `applicationIds`: only attendance for offers on these applications; null = all. */
-export async function listAll({ applicationIds } = {}) {
-  let filter = {};
-  if (applicationIds) {
-    const offers = await Notification.find({ notificationdata: { $in: applicationIds } }).select("_id").lean();
-    filter = { attendanceData: { $in: offers.map((offer) => offer._id) } };
-  }
+/** `filter`: which records (see access.scopeFilter); omitted = all. */
+export async function listAll({ filter = {} } = {}) {
   const records = await Attendance.find(filter).populate("attendanceData").sort({ createdAt: -1 });
   return withDetails(records);
 }

@@ -13,9 +13,8 @@ export function create(data) {
   return Confirmation.create(data);
 }
 
-/** `applicationIds`: only confirmations on these applications; null = all. */
-export async function listAll({ applicationIds } = {}) {
-  const filter = applicationIds ? { notificationdata: { $in: applicationIds } } : {};
+/** `filter`: which confirmations (see access.scopeFilter); omitted = all. */
+export async function listAll({ filter = {} } = {}) {
   const confirmations = await Confirmation.find(filter).sort({ createdAt: -1 });
   return attachRefs(confirmations, [APPLICATION_REF]);
 }

@@ -19,6 +19,7 @@ COPY services/trust/package.json services/trust/package.json
 COPY services/payments/package.json services/payments/package.json
 COPY services/shifts/package.json services/shifts/package.json
 COPY services/jobs/package.json services/jobs/package.json
+COPY services/realtime/package.json services/realtime/package.json
 
 # Dev dependencies are required: vite is the build tool.
 RUN npm ci --workspace=frontend --include-workspace-root

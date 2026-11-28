@@ -3,16 +3,16 @@ import React, { useState } from 'react';
 import { assets } from '../assets/assets';
 import { useNotificationStore, useNursedata } from '../store';
 
-import usePolling from "../hooks/usePolling.js";
+
 const Messages = () => {
     // BASE_URL now comes from src/config/env.js
     const [selectedMessage, setSelectedMessage] = useState(null);
 
     const notificationUpdate = useNotificationStore(state => state.notificationUpdate);
-    const { allnotifications, getNotifications } = useNotificationStore();
+    const { allnotifications } = useNotificationStore();
     const nurse = useNursedata(state => state.Nurse);
 
-    usePolling(getNotifications);
+    // Kept live by the Navbar on the enclosing Notification page (same store).
 
 
     const handleSelectMessage = async (msg) => {

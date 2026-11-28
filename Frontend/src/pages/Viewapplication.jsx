@@ -5,7 +5,7 @@ import moment from 'moment'
 import { Eye, EyeOff } from 'lucide-react'; // or use any icon library you prefer
 import NurseReviews from '../components/NurseReviews';
 import { BASE_URL } from '../config/env.js';
-import usePolling from "../hooks/usePolling.js";
+import useLiveData from "../hooks/useLiveData.js";
 const Viewapplication = () => {
   const { fechallApplications, applicationData } = useApplicationStore()
   const addNotification = useNotificationStore(state => state.addNotification);
@@ -59,10 +59,8 @@ const Viewapplication = () => {
     }
   }, [certificateToShow, imageError, scale]);
 
-  usePolling(getConfirms);
-  useEffect(() => {
-    fechallApplications()
-  }, [fechallApplications])
+  useLiveData(getConfirms, ["confirmation"]);
+  useLiveData(fechallApplications, ["application"]);
   const { fetchjobs, jobs } = usejobdetails()
   useEffect(() => {
     fetchjobs()
