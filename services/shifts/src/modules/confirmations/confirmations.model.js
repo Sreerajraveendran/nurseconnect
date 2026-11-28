@@ -2,9 +2,9 @@ import mongoose from "mongoose";
 
 const confirmationSchema = new mongoose.Schema(
   {
+    // An application id (jobs module, another database) - see notifications.model.js.
     notificationdata: {
       type: mongoose.Schema.Types.ObjectId,
-      ref: "AppliedData",
       required: true,
       index: true,
     },

@@ -118,3 +118,28 @@ describe("POST /internal/jobs/lookup", () => {
     expect((await api().post("/internal/jobs/lookup").send({ ids: [job._id] })).status).toBe(404);
   });
 });
+
+describe("POST /internal/applications/lookup", () => {
+  it("returns applications with job, recruiter and nurse, as shifts used to populate them", async () => {
+    const hospital = await registerRecruiter(api, "hospital");
+    const nurse = await registerNurse(api);
+    const job = await createJob(api, hospital.token);
+    const application = (await api().post("/api/application").set(bearer(nurse.token)).send({ jobId: job._id })).body;
+
+    const byId = await api().post("/internal/applications/lookup").set(internal()).send({ ids: [application._id] });
+    expect(byId.status).toBe(200);
+    const [found] = byId.body.applications;
+    expect(found).toMatchObject({
+      _id: application._id,
+      accepted: "Pending",
+      job: { _id: job._id, title: job.title, category: job.category, startingTime: job.startingTime, user: { _id: hospital.id } },
+      nurse: { _id: nurse.id, email: nurse.email },
+    });
+    expect(Object.keys(found.job.user).sort()).toEqual(["_id", "email", "image", "name"].concat(found.job.user.location ? ["location"] : []).sort());
+    expect(found.nurse.password).toBeUndefined();
+
+    const byNurse = await api().post("/internal/applications/lookup").set(internal()).send({ nurseIds: [nurse.id] });
+    expect(byNurse.body.applications.map((a) => a._id)).toEqual([application._id]);
+    expect((await api().post("/internal/applications/lookup").send({ ids: [application._id] })).status).toBe(404);
+  });
+});

@@ -23,9 +23,6 @@ import User from "../modules/users/users.model.js";
 import Nurse from "../modules/nurses/nurses.model.js";
 import Job from "../modules/jobs/jobs.model.js";
 import Application from "../modules/applications/applications.model.js";
-import Notification from "../modules/notifications/notifications.model.js";
-import Confirmation from "../modules/confirmations/confirmations.model.js";
-import Attendance from "../modules/attendance/attendance.model.js";
 
 const DEMO_DOMAIN = "demo.nurseconnect.test";
 const DEMO_PASSWORD = "Demo@12345";
@@ -118,19 +115,13 @@ async function clean() {
   }).select("_id");
   const applicationIds = applications.map((a) => a._id);
 
-  const notifications = await Notification.find({
-    notificationdata: { $in: applicationIds },
-  }).select("_id");
-  const notificationIds = notifications.map((n) => n._id);
-
   const removed = {};
   const record = async (label, promise) => {
     removed[label] = (await promise).deletedCount ?? 0;
   };
 
-  await record("attendance", Attendance.deleteMany({ attendanceData: { $in: notificationIds } }));
-  await record("confirmations", Confirmation.deleteMany({ notificationdata: { $in: applicationIds } }));
-  await record("notifications", Notification.deleteMany({ _id: { $in: notificationIds } }));
+  // Shift offers, confirmations and attendance belong to the shifts service,
+  // whose own seeder cleans them up (before this one runs).
   await record("applications", Application.deleteMany({ _id: { $in: applicationIds } }));
   // Payments belong to the payments service, whose own seeder cleans them up.
   // Reviews, complaints and certificate requests belong to the trust service,
@@ -431,52 +422,8 @@ async function seed() {
   }
   created.applications = applications.length;
 
-  // --- notifications for the accepted applications ----------------------
-  const accepted = applications.filter((_, i) => applicationSpecs[i].accepted === "Accepted");
-
-  const notifications = [];
-  for (const [index, application] of accepted.entries()) {
-    notifications.push(
-      await Notification.create({
-        notificationdata: application._id,
-        description:
-          "Your application has been accepted. Please share this OTP with the hospital when you report for the shift.",
-        otp: 100_000 + Math.floor((index + 1) * 12_345) % 900_000,
-        date: days(index + 2),
-        accepted: true,
-        read: index === 0 ? true : null,
-        attendance: index === 0,
-        report: false,
-      }),
-    );
-  }
-  created.notifications = notifications.length;
-
-  // --- confirmations -----------------------------------------------------
-  const confirmations = [];
-  for (const [index, application] of accepted.entries()) {
-    confirmations.push(
-      await Confirmation.create({
-        notificationdata: application._id,
-        confirms: index === 0 ? "Accepted" : "Pending",
-        hidden: false,
-      }),
-    );
-  }
-  created.confirmations = confirmations.length;
-
-  // --- attendance --------------------------------------------------------
-  const attendance = [];
-  for (const [index, notification] of notifications.entries()) {
-    attendance.push(
-      await Attendance.create({
-        attendanceData: notification._id,
-        attendance: index === 0,
-        payment: index === 0,
-      }),
-    );
-  }
-  created.attendance = attendance.length;
+  // Shift offers, confirmations and attendance for the accepted applications
+  // are seeded by the shifts service (services/shifts).
 
   // Payment history is seeded by the payments service (services/payments).
 

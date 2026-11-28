@@ -8,6 +8,7 @@
  *   API_URL           (http://localhost:5001)  the monolith / identity
  *   TRUST_URL         (http://localhost:5002)  the trust service
  *   PAYMENTS_URL      (http://localhost:5003)  the payments service
+ *   SHIFTS_URL        (http://localhost:5004)  the shifts service
  */
 import http from "node:http";
 
@@ -15,6 +16,7 @@ const PORT = Number(process.env.DEV_GATEWAY_PORT ?? 5000);
 const API = new URL(process.env.API_URL ?? "http://localhost:5001");
 const TRUST = new URL(process.env.TRUST_URL ?? "http://localhost:5002");
 const PAYMENTS = new URL(process.env.PAYMENTS_URL ?? "http://localhost:5003");
+const SHIFTS = new URL(process.env.SHIFTS_URL ?? "http://localhost:5004");
 
 /** Prefix -> upstream. Keep in step with services/gateway/nginx.conf. */
 const ROUTES = [
@@ -23,6 +25,9 @@ const ROUTES = [
   ["/certificate", TRUST],
   ["/payment", PAYMENTS],
   ["/nursePay", PAYMENTS],
+  ["/notifications", SHIFTS],
+  ["/confirmation", SHIFTS],
+  ["/attendance", SHIFTS],
 ];
 
 function upstreamFor(path) {
@@ -69,6 +74,7 @@ http
   })
   .listen(PORT, () => {
     console.log(
-      `dev gateway on http://localhost:${PORT} -> api ${API.origin}, trust ${TRUST.origin}, payments ${PAYMENTS.origin}`,
+      `dev gateway on http://localhost:${PORT} -> api ${API.origin}, trust ${TRUST.origin}, ` +
+        `payments ${PAYMENTS.origin}, shifts ${SHIFTS.origin}`,
     );
   });

@@ -2,9 +2,10 @@ import mongoose from "mongoose";
 
 const notificationSchema = new mongoose.Schema(
   {
+    // The application this shift offer answers - owned by the jobs module, in
+    // another database, so no `ref`: details come from the jobs client.
     notificationdata: {
       type: mongoose.Schema.Types.ObjectId,
-      ref: "AppliedData",
       required: true,
       index: true,
     },

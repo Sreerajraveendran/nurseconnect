@@ -4,9 +4,6 @@ import usersRoutes from "./modules/users/users.routes.js";
 import nursesRoutes from "./modules/nurses/nurses.routes.js";
 import jobsRoutes from "./modules/jobs/jobs.routes.js";
 import applicationsRoutes from "./modules/applications/applications.routes.js";
-import notificationsRoutes from "./modules/notifications/notifications.routes.js";
-import confirmationsRoutes from "./modules/confirmations/confirmations.routes.js";
-import attendanceRoutes from "./modules/attendance/attendance.routes.js";
 import { mailRouter, phoneRouter } from "./modules/verification/verification.routes.js";
 import internalRoutes from "./modules/internal/internal.routes.js";
 
@@ -24,12 +21,11 @@ router.use("/home", usersRoutes); //          recruiters, hospitals, admins
 router.use("/nurse", nursesRoutes); //        nurse accounts and profiles
 router.use("/job", jobsRoutes); //            job postings
 router.use("/api", applicationsRoutes); //    job applications
-router.use("/notifications", notificationsRoutes);
-router.use("/confirmation", confirmationsRoutes);
-router.use("/attendance", attendanceRoutes);
 // Moved out; the gateway routes them to their services:
 //   /ratings, /complaint, /certificate   -> services/trust    (Phase 1)
 //   /payment, /nursePay                  -> services/payments (Phase 2)
+//   /notifications, /confirmation,
+//   /attendance                          -> services/shifts   (Phase 3)
 router.use("/mail", mailRouter); //           email OTP
 router.use("/verif", phoneRouter); //         phone number validation
 

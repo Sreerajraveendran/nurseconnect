@@ -14,6 +14,7 @@ COPY Frontend/package.json Frontend/package.json
 COPY packages/common/package.json packages/common/package.json
 COPY services/trust/package.json services/trust/package.json
 COPY services/payments/package.json services/payments/package.json
+COPY services/shifts/package.json services/shifts/package.json
 
 # Only this service and the shared package; no dev dependencies. Nothing here
 # has a native addon, so no build toolchain is needed.

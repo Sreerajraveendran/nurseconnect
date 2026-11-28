@@ -81,3 +81,23 @@ export async function findJobOwner(applicationId) {
   if (!application) throw ApiError.notFound("Application not found");
   return application.job?.user ? String(application.job.user) : null;
 }
+
+/**
+ * Applications with their job (and the job's recruiter) and nurse, for the
+ * shifts service (via /internal). This is the nested shape shift offers,
+ * confirmations and attendance used to build with populate(); the nurse
+ * fields are the union of what those three need, and each trims its own.
+ */
+const SHIFT_JOB_RECRUITER_FIELDS = "name email image location";
+const SHIFT_NURSE_FIELDS = "name email phone image verified stripeAccountId";
+
+export function findWithDetails({ ids = [], nurseIds = [] }) {
+  const or = [];
+  if (ids.length) or.push({ _id: { $in: ids } });
+  if (nurseIds.length) or.push({ nurse: { $in: nurseIds } });
+  if (!or.length) return [];
+  return Application.find({ $or: or })
+    .populate({ path: "job", populate: { path: "user", select: SHIFT_JOB_RECRUITER_FIELDS } })
+    .populate("nurse", SHIFT_NURSE_FIELDS)
+    .lean();
+}

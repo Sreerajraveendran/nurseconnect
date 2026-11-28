@@ -5,6 +5,7 @@ import env from "../../config/env.js";
 import * as usersService from "../users/users.service.js";
 import * as nursesService from "../nurses/nurses.service.js";
 import * as jobsService from "../jobs/jobs.service.js";
+import * as applicationsService from "../applications/applications.service.js";
 
 /**
  * Service-to-service API of the identity service, mounted at /internal.
@@ -88,6 +89,23 @@ router.post(
   asyncHandler(async (req, res) => {
     const jobs = await jobsService.findPublicJobs(req.body);
     res.status(200).json({ jobs });
+  }),
+);
+
+/**
+ * Applications with job, recruiter and nurse details, for the shifts service
+ * (shift offers, confirmations and attendance hang off an application).
+ * Belongs to the jobs module and moves with it in Phase 4.
+ *
+ *   POST /internal/applications/lookup { ids?: [id], nurseIds?: [id] }
+ *   -> { applications: [application] }
+ */
+router.post(
+  "/applications/lookup",
+  validate({ body: z.object({ ids, nurseIds: ids }) }),
+  asyncHandler(async (req, res) => {
+    const applications = await applicationsService.findWithDetails(req.body);
+    res.status(200).json({ applications });
   }),
 );
 

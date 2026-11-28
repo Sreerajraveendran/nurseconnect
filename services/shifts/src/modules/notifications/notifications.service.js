@@ -1,24 +1,25 @@
 import Notification from "./notifications.model.js";
-import { ApiError } from "@nurseconnect/common";
+import { ApiError, attachRefs } from "@nurseconnect/common";
+import { APPLICATION_FIELDS, NURSE_FIELDS, applicationsLoader } from "../../clients/jobs.js";
 
 /**
  * Notifications hang off an application, which in turn references the job and
- * the nurse. This is the shared nested-populate shape the UI expects.
+ * the nurse. The application (with its job, recruiter and nurse) comes from
+ * the jobs module in the shape the monolith's nested populate() produced.
  */
-const DEEP_POPULATE = {
+export const APPLICATION_REF = {
   path: "notificationdata",
-  populate: [
-    { path: "job", populate: [{ path: "user", select: "name email image location" }] },
-    { path: "nurse", select: "name email phone image verified" },
-  ],
+  select: APPLICATION_FIELDS,
+  load: applicationsLoader(NURSE_FIELDS.offer),
 };
 
 export function create(data) {
   return Notification.create(data);
 }
 
-export function listAll() {
-  return Notification.find({}).populate(DEEP_POPULATE).sort({ createdAt: -1 });
+export async function listAll() {
+  const notifications = await Notification.find({}).sort({ createdAt: -1 });
+  return attachRefs(notifications, [APPLICATION_REF]);
 }
 
 async function setField(id, field, value) {
@@ -35,4 +36,3 @@ export const setRead = (id, read) => setField(id, "read", read);
 export const setAttendance = (id, attendance) => setField(id, "attendance", attendance);
 export const setReport = (id, report) => setField(id, "report", report);
 
-export { DEEP_POPULATE };
