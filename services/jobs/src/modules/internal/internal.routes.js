@@ -36,13 +36,15 @@ router.post(
 /**
  * Applications with job, recruiter and nurse details - for the shifts
  * service (offers, confirmations and attendance hang off an application).
+ * `ownerIds` finds applications to jobs those recruiters posted, which is
+ * how shifts scopes a hospital's lists.
  *
- *   POST /internal/applications/lookup { ids?: [id], nurseIds?: [id] }
+ *   POST /internal/applications/lookup { ids?, nurseIds?, ownerIds? }
  *   -> { applications: [application] }
  */
 router.post(
   "/applications/lookup",
-  validate({ body: z.object({ ids, nurseIds: ids }) }),
+  validate({ body: z.object({ ids, nurseIds: ids, ownerIds: ids }) }),
   asyncHandler(async (req, res) => {
     const applications = await applicationsService.findWithDetails(req.body);
     res.status(200).json({ applications });

@@ -108,6 +108,21 @@ describe("/payment - shift payments", () => {
     expect((await api().get("/payment/details").set(bearer(hospital.token))).status).toBe(403);
   });
 
+  it("lets only the payer, the paid nurse or an admin sync a payment", async () => {
+    const { hospital, nurse, job } = await hiredNurse();
+    const [stranger, admin] = await Promise.all([registerRecruiter(monolithApi, "hospital"), createAdmin(monolithApi)]);
+    await api().post("/nursePay/create-account").set(bearer(nurse.token));
+    const { paymentId } = (
+      await api().post("/payment/create").set(bearer(hospital.token)).send({ nurse: nurse.id, job: job._id, amount: 100 })
+    ).body;
+
+    const sync = async (who) => (await api().put(`/payment/update-status/${paymentId}`).set(bearer(who.token))).status;
+    expect(await sync(stranger)).toBe(403);
+    expect(await sync(hospital)).toBe(200);
+    expect(await sync(nurse)).toBe(200);
+    expect(await sync(admin)).toBe(200);
+  });
+
   it("rejects a payment to an unknown nurse", async () => {
     const hospital = await registerRecruiter(monolithApi, "hospital");
     const res = await api()

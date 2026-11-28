@@ -1,6 +1,7 @@
 import Application from "./applications.model.js";
 // Registers the Job model that applications populate locally.
-import "../jobs/jobs.model.js";
+import Job from "../jobs/jobs.model.js";
+import mongoose from "mongoose";
 import { ApiError, attachRefs } from "@nurseconnect/common";
 import { nursesById, usersById } from "../../clients/identity.js";
 
@@ -25,13 +26,31 @@ export async function listAll() {
   return attachRefs(applications, [APPLICANT]);
 }
 
+/** Ids of the jobs a recruiter posted. */
+async function jobIdsOwnedBy(ownerId) {
+  const jobs = await Job.find({ user: ownerId }).select("_id").lean();
+  return jobs.map((job) => job._id);
+}
+
+/** Applications to a recruiter's own jobs - what a hospital may see. */
+export async function listForOwner(ownerId) {
+  const applications = await Application.find({ job: { $in: await jobIdsOwnedBy(ownerId) } })
+    .populate("job")
+    .sort({ appliedAt: -1 });
+  return attachRefs(applications, [APPLICANT]);
+}
+
 export async function listByNurse(nurseId) {
   const applications = await Application.find({ nurse: nurseId }).populate("job").sort({ appliedAt: -1 });
   return attachRefs(applications, [APPLICANT]);
 }
 
 /** Per-job application counts joined with job details, for the dashboard charts. */
-export function countsByJob() {
+export function countsByJob({ ownerId } = {}) {
+  // A recruiter sees counts for their own jobs only; an admin (no ownerId) all.
+  const ownerOnly = ownerId
+    ? [{ $match: { "jobDetails.user": new mongoose.Types.ObjectId(String(ownerId)) } }]
+    : [];
   return Application.aggregate([
     { $group: { _id: "$job", count: { $sum: 1 } } },
     {
@@ -43,6 +62,7 @@ export function countsByJob() {
       },
     },
     { $unwind: "$jobDetails" },
+    ...ownerOnly,
     {
       $project: {
         _id: 0,
@@ -95,10 +115,15 @@ export async function findJobOwner(applicationId) {
 const SHIFT_JOB_RECRUITER_FIELDS = "name email image location";
 const SHIFT_NURSE_FIELDS = "name email phone image verified stripeAccountId";
 
-export async function findWithDetails({ ids = [], nurseIds = [] }) {
+export async function findWithDetails({ ids = [], nurseIds = [], ownerIds = [] }) {
   const or = [];
   if (ids.length) or.push({ _id: { $in: ids } });
   if (nurseIds.length) or.push({ nurse: { $in: nurseIds } });
+  // ownerIds: applications to jobs these recruiters posted (shifts scoping).
+  if (ownerIds.length) {
+    const jobs = await Job.find({ user: { $in: ownerIds } }).select("_id").lean();
+    or.push({ job: { $in: jobs.map((job) => job._id) } });
+  }
   if (!or.length) return [];
 
   const applications = await Application.find({ $or: or }).populate("job").lean();

@@ -6,8 +6,9 @@ export function create(data) {
   return ExperienceRequest.create(data);
 }
 
-export async function listAll() {
-  const requests = await ExperienceRequest.find({}).sort({ createdAt: -1 });
+/** `nurse`: only that nurse's requests; omitted = all. */
+export async function listAll({ nurse } = {}) {
+  const requests = await ExperienceRequest.find(nurse ? { nurse } : {}).sort({ createdAt: -1 });
   return attachAccounts(requests, [
     // createdAt: the certificate PDF's tenure starts at the nurse's join date
     // (the original app populated the whole nurse; the narrowed field list

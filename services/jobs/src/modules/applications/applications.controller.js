@@ -13,18 +13,27 @@ export const apply = asyncHandler(async (req, res) => {
   res.status(201).json(application);
 });
 
+/**
+ * Each caller sees only applications that concern them: a nurse her own, a
+ * recruiter or hospital those to the jobs they posted, an admin all. (Every
+ * page already filtered to these client-side; the server now enforces it.)
+ */
 export const listAll = asyncHandler(async (req, res) => {
-  // Nurses see only their own applications; staff see the full list.
+  const { role, id } = req.principal;
   const applications =
-    req.principal.role === ROLES.NURSE
-      ? await applicationsService.listByNurse(req.principal.id)
-      : await applicationsService.listAll();
+    role === ROLES.ADMIN
+      ? await applicationsService.listAll()
+      : role === ROLES.NURSE
+        ? await applicationsService.listByNurse(id)
+        : await applicationsService.listForOwner(id);
 
   res.status(200).json({ success: true, data: applications });
 });
 
-export const counts = asyncHandler(async (_req, res) => {
-  const data = await applicationsService.countsByJob();
+/** Per-job counts: a hospital's own jobs, or every job for an admin. */
+export const counts = asyncHandler(async (req, res) => {
+  const { role, id } = req.principal;
+  const data = await applicationsService.countsByJob(role === ROLES.ADMIN ? {} : { ownerId: id });
   res.status(200).json(data);
 });
 

@@ -2,7 +2,7 @@ import stripe from "../../config/stripe.js";
 import Payment from "./payments.model.js";
 import { findPayoutProfile, nursesById, usersById } from "../../clients/identity.js";
 import { jobsById } from "../../clients/jobs.js";
-import { ApiError, attachRefs } from "@nurseconnect/common";
+import { ApiError, attachRefs, ROLES } from "@nurseconnect/common";
 
 /**
  * Creates the Stripe PaymentIntent and its local record.
@@ -53,9 +53,12 @@ export async function createIntent({ payerId, job, nurse, amount, currency = "in
  * The previous endpoint wrote whatever `status` the request body contained,
  * so a caller could mark their own unpaid invoice "succeeded".
  */
-export async function syncStatus(paymentId) {
+export async function syncStatus(paymentId, principal) {
   const payment = await Payment.findById(paymentId);
   if (!payment) throw ApiError.notFound("Payment not found");
+
+  const isParty = [String(payment.user), String(payment.nurse)].includes(String(principal?.id));
+  if (principal && principal.role !== ROLES.ADMIN && !isParty) throw ApiError.forbidden();
 
   const intent = await stripe.paymentIntents.retrieve(payment.paymentIntentId, {
     expand: ["latest_charge"],

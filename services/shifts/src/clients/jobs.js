@@ -54,3 +54,11 @@ export function applicationsLoader(nurseFields) {
 export function applicationsOfNurses(nurseIds) {
   return lookup({ nurseIds });
 }
+
+/**
+ * Raw application lookup for access checks: by ids, by nurse, or by the
+ * recruiters who own the jobs (`ownerIds`).
+ */
+export function applicationsFor({ ids = [], nurseIds = [], ownerIds = [] }) {
+  return lookup({ ids, nurseIds, ownerIds });
+}

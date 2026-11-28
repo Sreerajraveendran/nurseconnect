@@ -157,3 +157,16 @@ describe("authentication", () => {
     expect((await api().get("/home/me")).status).toBe(404); // not this service's route
   });
 });
+
+describe("/certificate/allRequests scoping", () => {
+  it("shows a nurse only her own requests; an admin all", async () => {
+    const [n1, n2, admin] = await Promise.all([registerNurse(identityApi), registerNurse(identityApi), createAdmin(identityApi)]);
+    const r1 = (await api().post("/certificate/request").set(bearer(n1.token)).send({})).body.data;
+    const r2 = (await api().post("/certificate/request").set(bearer(n2.token)).send({})).body.data;
+
+    const list = async (who) => (await api().get("/certificate/allRequests").set(bearer(who.token))).body.map((r) => r._id);
+    expect(await list(n1)).toEqual([r1._id]);
+    expect(await list(n2)).toEqual([r2._id]);
+    expect((await list(admin)).sort()).toEqual([r1._id, r2._id].sort());
+  });
+});

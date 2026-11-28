@@ -9,8 +9,9 @@ export const createIntent = asyncHandler(async (req, res) => {
   res.status(200).json(result);
 });
 
+/** Only the payer, the paid nurse or an admin may refresh a payment's status. */
 export const syncStatus = asyncHandler(async (req, res) => {
-  const payment = await paymentsService.syncStatus(req.params.paymentId);
+  const payment = await paymentsService.syncStatus(req.params.paymentId, req.principal);
   res.status(200).json(payment);
 });
 

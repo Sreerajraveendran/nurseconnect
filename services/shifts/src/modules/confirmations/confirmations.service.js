@@ -13,8 +13,10 @@ export function create(data) {
   return Confirmation.create(data);
 }
 
-export async function listAll() {
-  const confirmations = await Confirmation.find({}).sort({ createdAt: -1 });
+/** `applicationIds`: only confirmations on these applications; null = all. */
+export async function listAll({ applicationIds } = {}) {
+  const filter = applicationIds ? { notificationdata: { $in: applicationIds } } : {};
+  const confirmations = await Confirmation.find(filter).sort({ createdAt: -1 });
   return attachRefs(confirmations, [APPLICATION_REF]);
 }
 

@@ -1,4 +1,4 @@
-import { ApiError, asyncHandler } from "@nurseconnect/common";
+import { ApiError, asyncHandler, ROLES } from "@nurseconnect/common";
 import * as experienceService from "./experience.service.js";
 import { findNurse } from "../../clients/identity.js";
 
@@ -19,8 +19,10 @@ export const create = asyncHandler(async (req, res) => {
   res.status(201).json({ success: true, data: request });
 });
 
-export const listAll = asyncHandler(async (_req, res) => {
-  const requests = await experienceService.listAll();
+/** A nurse sees only her own requests (and certificates); an admin sees all. */
+export const listAll = asyncHandler(async (req, res) => {
+  const { role, id } = req.principal;
+  const requests = await experienceService.listAll(role === ROLES.NURSE ? { nurse: id } : {});
   res.status(200).json(requests);
 });
 

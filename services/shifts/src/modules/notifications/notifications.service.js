@@ -17,8 +17,10 @@ export function create(data) {
   return Notification.create(data);
 }
 
-export async function listAll() {
-  const notifications = await Notification.find({}).sort({ createdAt: -1 });
+/** `applicationIds`: only offers on these applications; null/undefined = all. */
+export async function listAll({ applicationIds } = {}) {
+  const filter = applicationIds ? { notificationdata: { $in: applicationIds } } : {};
+  const notifications = await Notification.find(filter).sort({ createdAt: -1 });
   return attachRefs(notifications, [APPLICATION_REF]);
 }
 
