@@ -18,12 +18,15 @@ const paymentSchema = new mongoose.Schema(
       required: true,
       index: true,
     },
+    // The attendance (shifts service) this pays for. When Stripe confirms
+    // the payment, shifts marks that shift paid - not the browser.
+    attendance: { type: mongoose.Schema.Types.ObjectId, index: true },
     amount: { type: Number, required: true },
     currency: { type: String, default: "inr" },
     paymentIntentId: { type: String, required: true, unique: true },
     status: {
       type: String,
-      enum: ["processing", "succeeded", "failed"],
+      enum: ["processing", "succeeded", "failed", "refunded"],
       default: "processing",
       index: true,
     },

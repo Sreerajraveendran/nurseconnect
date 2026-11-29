@@ -48,4 +48,13 @@ router.post(
   controller.createAgreementIntent,
 );
 
+// After paying, the page asks for confirmation; Stripe is the source of truth.
+router.post(
+  "/agreement/confirm",
+  authenticate,
+  authorize(ROLES.NURSE),
+  validate({ body: z.object({ paymentIntentId: z.string().regex(/^pi_[A-Za-z0-9_]+$/, "Invalid payment id") }) }),
+  controller.confirmAgreement,
+);
+
 export default router;

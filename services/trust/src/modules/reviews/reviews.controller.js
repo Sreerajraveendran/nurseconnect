@@ -1,4 +1,4 @@
-import { asyncHandler } from "@nurseconnect/common";
+import { asyncHandler, ROLES } from "@nurseconnect/common";
 import * as reviewsService from "./reviews.service.js";
 
 export const create = asyncHandler(async (req, res) => {
@@ -12,8 +12,9 @@ export const create = asyncHandler(async (req, res) => {
   res.status(201).json({ success: true, data: review });
 });
 
-export const listAll = asyncHandler(async (_req, res) => {
-  const reviews = await reviewsService.listAll();
+export const listAll = asyncHandler(async (req, res) => {
+  const { role, id } = req.principal;
+  const reviews = await reviewsService.listAll(role === ROLES.NURSE ? { nurse: id } : {});
   // `total` is the historic key this endpoint returned the list under.
   res.status(200).json({ success: true, total: reviews, data: reviews });
 });

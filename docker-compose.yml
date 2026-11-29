@@ -174,6 +174,8 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
       objectstore:
         condition: service_healthy
     environment:
@@ -181,6 +183,8 @@ services:
       PORT: 5000
       MONGODB_URI: mongodb://identity:${MONGO_IDENTITY_PASSWORD:?MONGO_IDENTITY_PASSWORD is required}@mongo:27017/portal
       REDIS_URL: redis://redis:6379
+      # Consumes agreement.paid (sets a nurse's agreement after the fee).
+      RABBITMQ_URL: amqp://${RABBITMQ_USER:-nurseconnect}:${RABBITMQ_PASSWORD:-nurseconnect-dev-only}@rabbitmq:5672
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required - see .env.docker.example}
       JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-7d}
       # Must list the origin the browser loads the SPA from.
@@ -260,18 +264,25 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
     environment:
       NODE_ENV: production
       PORT: 5000
       # Its own database; never identity's `portal`.
       MONGODB_URI: mongodb://payments:${MONGO_PAYMENTS_PASSWORD:?MONGO_PAYMENTS_PASSWORD is required}@mongo:27017/nc_payments
       REDIS_URL: redis://redis:6379
+      # Publishes payment.* and agreement.paid from Stripe webhooks.
+      RABBITMQ_URL: amqp://${RABBITMQ_USER:-nurseconnect}:${RABBITMQ_PASSWORD:-nurseconnect-dev-only}@rabbitmq:5672
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required - see .env.docker.example}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173}
       # The only service holding the Stripe secret.
       STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:?STRIPE_SECRET_KEY is required}
       STRIPE_ONBOARDING_RETURN_URL: ${STRIPE_ONBOARDING_RETURN_URL:-http://localhost:5173/nursepay}
       STRIPE_ONBOARDING_REFRESH_URL: ${STRIPE_ONBOARDING_REFRESH_URL:-http://localhost:5173/nursepay}
+      # Signing secret of the Stripe webhook endpoint (whsec_...). Empty: the
+      # webhook answers 503 and the browser-side syncs keep working.
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
       AGREEMENT_FEE_PAISE: ${AGREEMENT_FEE_PAISE:-50000}
       # Accounts (and each nurse's Stripe account id) come from identity; job
       # details from the jobs service.

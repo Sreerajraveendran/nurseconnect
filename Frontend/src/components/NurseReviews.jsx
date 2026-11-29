@@ -6,9 +6,11 @@ import moment from "moment";
 const NurseReviews = ({ allreviews, nurse }) => {
     const [showModal, setShowModal] = useState(false);
     // BASE_URL now comes from src/config/env.js
-    const nurseReviews = Array.isArray(allreviews?.total)
-        ? allreviews.total.filter(rev => rev?.nurse?._id === nurse._id)
-        : [];
+    // The review store holds a plain array. This read `allreviews.total` (the
+    // response's old key), which an array never has - so every profile
+    // showed "Based on 0 reviews".
+    const list = Array.isArray(allreviews) ? allreviews : allreviews?.total ?? [];
+    const nurseReviews = list.filter(rev => rev?.nurse?._id === nurse?._id);
 
     const averageRating =
         nurseReviews.length > 0

@@ -3,11 +3,12 @@ import { getToken } from "../api/client.js";
 import { ensureStream, onLiveChange } from "../realtime/stream.js";
 
 /**
- * Safety-net refresh while the live stream is down or a change event was
- * missed. Live updates normally arrive within a second, so this can be slow -
- * the old 10 s polling (and before it, 100 ms - 1 s timers) is gone.
+ * Safety-net refresh, only for a change event the live stream silently
+ * missed. Changes normally arrive within a second over the stream, and a
+ * reconnect, a page load or the tab coming back into view each re-fetch at
+ * once - so this can be slow (it was 60 s; the old polling was 10 s).
  */
-export const FALLBACK_REFRESH_MS = 60_000;
+export const FALLBACK_REFRESH_MS = 5 * 60_000;
 
 /**
  * Keeps a screen's data live:

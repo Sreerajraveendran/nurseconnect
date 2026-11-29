@@ -43,11 +43,13 @@ router.put(
   controller.updateProfile,
 );
 
-// A nurse accepts the platform agreement for their own account.
+// The agreement is set when Stripe confirms the agreement fee (consumers.js).
+// This manual override is for admins only: a nurse could otherwise set it
+// for herself without paying.
 router.put(
   "/agreement/:id",
   authenticate,
-  authorizeSelfOrAdmin("id"),
+  authorize(ROLES.ADMIN),
   validate({ params: idParam, body: agreementSchema }),
   controller.setAgreement,
 );

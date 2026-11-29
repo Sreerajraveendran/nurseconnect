@@ -19,6 +19,8 @@ Object.assign(process.env, {
   UPLOAD_DIR: "test-uploads",
   LOG_LEVEL: "error",
   STRIPE_SECRET_KEY: "sk_test_dummy",
+  // Webhook signatures are verified for real (only the Stripe API is faked).
+  STRIPE_WEBHOOK_SECRET: `whsec_${crypto.randomBytes(24).toString("hex")}`,
   // Monolith-side only:
   JWT_EXPIRES_IN: "1h",
   EMAIL_USER: "noreply@example.test",

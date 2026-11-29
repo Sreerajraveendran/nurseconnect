@@ -9,7 +9,7 @@ export const usePayment = create((set, get) => ({
   loading: false,
   error: null,
 
-  createPayment: async ({ job, nurse, amount, currency = "inr" }) => {
+  createPayment: async ({ job, nurse, attendance, amount, currency = "inr" }) => {
     // Guard against double-submitting a charge.
     if (get().loading || get().clientSecret) return null;
 
@@ -25,6 +25,8 @@ export const usePayment = create((set, get) => ({
       const { data } = await api.post("/payment/create", {
         job,
         nurse,
+        // The shift this pays for: marked paid once Stripe confirms.
+        attendance,
         amount,
         currency,
       });
@@ -127,6 +129,19 @@ export const useNursePayment = create((set) => ({
   },
 
   /** The agreement fee is fixed server-side, so no amount is sent. */
+  /**
+   * After paying the agreement fee: the server asks Stripe whether it
+   * succeeded and, if so, sets the agreement (the webhook does the same).
+   */
+  confirmAgreement: async (paymentIntentId) => {
+    try {
+      const { data } = await api.post("/nursePay/agreement/confirm", { paymentIntentId });
+      return { success: true, ...data };
+    } catch (error) {
+      return toFailure(error, "Could not confirm the payment");
+    }
+  },
+
   createPaymentIntent: async () => {
     set({ loading: true, error: null });
     try {

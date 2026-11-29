@@ -35,7 +35,6 @@ const PaymentStripe = () => {
     const record = attendanceFromId?._id === id ? attendanceFromId : null;
     const job = record?.attendanceData?.notificationdata?.job;
     const nurse = record?.attendanceData?.notificationdata?.nurse;
-    const { notificationPaymentStatus } = useAttendance();
 
     // Fetch attendance data by ID on mount or when ID changes
     useEffect(() => {
@@ -72,6 +71,7 @@ const PaymentStripe = () => {
                 user: user._id,
                 job: job._id,
                 nurse: nurse._id,
+                attendance: record._id,
                 amount,
                 currency,
             });
@@ -117,9 +117,8 @@ const PaymentStripe = () => {
             setLoading(false);
             navigate("/payment-failure");
         } else if (result.paymentIntent.status === "succeeded") {
-            if (record?._id) {
-                await notificationPaymentStatus(record._id, true);
-            }
+            // The shift is marked paid by the server once Stripe confirms the
+            // payment (webhook, or this sync as a fallback) - not from here.
             if (currentPaymentId) {
                 await updatePaymentStatus({ paymentId: currentPaymentId, status: "succeeded" });
             }

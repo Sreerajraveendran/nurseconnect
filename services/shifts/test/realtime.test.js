@@ -6,7 +6,7 @@ import mongoose from "mongoose";
 import { describe, expect, it } from "vitest";
 import { resetEvents, subscribeEvents } from "@nurseconnect/common";
 import { backfillParties } from "../src/scripts/backfillParties.js";
-import { apply, bearer, createJob, registerNurse, registerRecruiter, useServices } from "./helpers.js";
+import { apply, bearer, createAdmin, createJob, registerNurse, registerRecruiter, useServices } from "./helpers.js";
 
 const { api } = useServices();
 
@@ -38,7 +38,8 @@ describe("shift events", () => {
     const attendance = (await api().post("/attendance/create").set(bearer(hospital.token))
       .send({ attendanceData: offer._id, attendance: true })).body;
     expect(attendance).toMatchObject(parties);
-    await api().put(`/attendance/${attendance._id}/payment`).set(bearer(hospital.token)).send({ payment: true });
+    const admin = await createAdmin(api);
+    await api().put(`/attendance/${attendance._id}/payment`).set(bearer(admin.token)).send({ payment: true });
     await settle();
 
     expect(events.map((e) => e.type)).toEqual([

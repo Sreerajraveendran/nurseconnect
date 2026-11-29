@@ -2,7 +2,7 @@ import stripe from "../../config/stripe.js";
 import Payment from "./payments.model.js";
 import { findPayoutProfile, nursesById, usersById } from "../../clients/identity.js";
 import { jobsById } from "../../clients/jobs.js";
-import { ApiError, attachRefs, ROLES } from "@nurseconnect/common";
+import { ApiError, attachRefs, publishEvent, ROLES } from "@nurseconnect/common";
 
 /**
  * Creates the Stripe PaymentIntent and its local record.
@@ -10,7 +10,7 @@ import { ApiError, attachRefs, ROLES } from "@nurseconnect/common";
  * `payerId` comes from the authenticated caller rather than the request body,
  * so a payment can only ever be attributed to the account that initiated it.
  */
-export async function createIntent({ payerId, job, nurse, amount, currency = "inr" }) {
+export async function createIntent({ payerId, job, nurse, attendance, amount, currency = "inr" }) {
   const nurseData = await findPayoutProfile(nurse);
   if (!nurseData) throw ApiError.notFound("Nurse not found");
   if (!nurseData.stripeAccountId) {
@@ -31,13 +31,21 @@ export async function createIntent({ payerId, job, nurse, amount, currency = "in
     automatic_payment_methods: { enabled: true },
     transfer_data: { destination: nurseData.stripeAccountId },
     description: `Payment to nurse ${nurseData.name}${job ? ` for job ${job}` : ""}`,
-    metadata: { payerId: String(payerId), nurseId: String(nurse), jobId: String(job ?? "") },
+    metadata: {
+      // Lets the webhook tell a shift payment from the agreement fee.
+      purpose: "shift",
+      payerId: String(payerId),
+      nurseId: String(nurse),
+      jobId: String(job ?? ""),
+      attendanceId: String(attendance ?? ""),
+    },
   });
 
   const payment = await Payment.create({
     user: payerId,
     job,
     nurse,
+    attendance,
     amount,
     currency,
     paymentIntentId: paymentIntent.id,
@@ -47,11 +55,66 @@ export async function createIntent({ payerId, job, nurse, amount, currency = "in
   return { clientSecret: paymentIntent.client_secret, paymentId: payment._id };
 }
 
+const STATUS_BY_INTENT = {
+  succeeded: "succeeded",
+  processing: "processing",
+  requires_payment_method: "failed",
+  requires_action: "processing",
+  requires_confirmation: "processing",
+  requires_capture: "processing",
+  canceled: "failed",
+};
+
 /**
- * Reconciles a payment's status against Stripe rather than trusting the client.
- *
- * The previous endpoint wrote whatever `status` the request body contained,
- * so a caller could mark their own unpaid invoice "succeeded".
+ * Tells the other services a payment changed state. `payment.succeeded` is
+ * how the paid shift gets marked paid (shifts listens for it); it carries
+ * ids only.
+ */
+function announce(payment, outcome) {
+  return publishEvent(`payment.${outcome}`, {
+    paymentId: String(payment._id),
+    attendance: payment.attendance ? String(payment.attendance) : null,
+    payer: String(payment.user),
+    nurse: String(payment.nurse),
+    job: payment.job ? String(payment.job) : null,
+    amount: payment.amount,
+    currency: payment.currency,
+  });
+}
+
+/**
+ * Re-reads the PaymentIntent from Stripe and stores its status and receipt.
+ * The single place a payment changes state - used by the webhook and by the
+ * manual sync - and it announces only real transitions, so a webhook and a
+ * sync arriving for the same payment publish `payment.succeeded` once.
+ */
+export async function refreshFromStripe(payment) {
+  const intent = await stripe.paymentIntents.retrieve(payment.paymentIntentId, {
+    expand: ["latest_charge"],
+  });
+
+  const before = payment.status;
+  let status = STATUS_BY_INTENT[intent.status] ?? "processing";
+  if (intent.latest_charge?.refunded) status = "refunded";
+
+  // Conditional update: only the caller that actually moves the status sees
+  // the transition (guards against a concurrent webhook + sync).
+  const updated = await Payment.findOneAndUpdate(
+    { _id: payment._id, status: before },
+    { status, receiptUrl: intent.latest_charge?.receipt_url ?? payment.receiptUrl },
+    { new: true },
+  );
+  if (!updated) return Payment.findById(payment._id);
+
+  if (status !== before && ["succeeded", "failed", "refunded"].includes(status)) {
+    await announce(updated, status);
+  }
+  return updated;
+}
+
+/**
+ * Manual reconcile, kept as a fallback to the webhook: re-reads the status
+ * from Stripe rather than trusting the client.
  */
 export async function syncStatus(paymentId, principal) {
   const payment = await Payment.findById(paymentId);
@@ -60,25 +123,7 @@ export async function syncStatus(paymentId, principal) {
   const isParty = [String(payment.user), String(payment.nurse)].includes(String(principal?.id));
   if (principal && principal.role !== ROLES.ADMIN && !isParty) throw ApiError.forbidden();
 
-  const intent = await stripe.paymentIntents.retrieve(payment.paymentIntentId, {
-    expand: ["latest_charge"],
-  });
-
-  const STATUS_BY_INTENT = {
-    succeeded: "succeeded",
-    processing: "processing",
-    requires_payment_method: "failed",
-    requires_action: "processing",
-    requires_confirmation: "processing",
-    requires_capture: "processing",
-    canceled: "failed",
-  };
-
-  payment.status = STATUS_BY_INTENT[intent.status] ?? "processing";
-  payment.receiptUrl = intent.latest_charge?.receipt_url ?? payment.receiptUrl;
-  await payment.save();
-
-  return payment;
+  return refreshFromStripe(payment);
 }
 
 export async function history({ userId, nurseId } = {}) {

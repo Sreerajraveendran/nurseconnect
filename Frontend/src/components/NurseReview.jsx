@@ -2,17 +2,26 @@ import React, { useState } from 'react';
 import { toast, ToastContainer } from 'react-toastify';
 import { Star, SendHorizonal } from 'lucide-react';
 import 'react-toastify/dist/ReactToastify.css';
-import { FaStar, FaRegStar, FaStarHalfAlt } from 'react-icons/fa';
+import { FaStar, FaRegStar } from 'react-icons/fa';
 
 const NurseReview = ({ nurseId, userId, onSubmitReview }) => {
     const [rating, setRating] = useState(0);
     const [hoverRating, setHoverRating] = useState(0);
     const [review, setFeedback] = useState('');
-    const handleSubmit = () => {
+    const [submitting, setSubmitting] = useState(false);
+
+    /**
+     * Waits for the server's answer before saying anything. This used to show
+     * "submitted" immediately and clear the form whatever happened - so a
+     * refused review ("already reviewed") or an unreachable service looked
+     * like a success and the review was silently lost.
+     */
+    const handleSubmit = async () => {
         if (rating === 0) {
             toast.error("Please provide both rating .");
             return;
         }
+        if (!onSubmitReview || submitting) return;
 
         const reviewData = {
             userId,
@@ -21,8 +30,18 @@ const NurseReview = ({ nurseId, userId, onSubmitReview }) => {
             review,
         };
 
-        if (onSubmitReview) {
-            onSubmitReview(reviewData);
+        setSubmitting(true);
+        let result;
+        try {
+            result = await onSubmitReview(reviewData);
+        } finally {
+            setSubmitting(false);
+        }
+
+        if (!result?.success) {
+            // Keep what the user entered so they can retry.
+            toast.error(result?.message || "Could not submit your review. Please try again.");
+            return;
         }
 
         toast.success("Review submitted successfully!");
@@ -40,6 +59,8 @@ const NurseReview = ({ nurseId, userId, onSubmitReview }) => {
             {/* Star Rating */}
 
             <div className="flex items-center justify-center mb-5 gap-3 text-3xl">
+                {/* Whole stars only (1-5): the server accepts integers, so the
+                    half-star ratings this used to allow were always refused. */}
                 {[0, 1, 2, 3, 4].map((i) => {
                     const currentRating = hoverRating !== 0 ? hoverRating : rating;
 
@@ -47,23 +68,12 @@ const NurseReview = ({ nurseId, userId, onSubmitReview }) => {
                         <span
                             key={i}
                             className="cursor-pointer transition-transform duration-200 hover:scale-125"
-                            onClick={(e) => {
-                                const { left, width } = e.currentTarget.getBoundingClientRect();
-                                const x = e.clientX - left;
-                                const isHalf = x < width / 2;
-                                setRating(isHalf ? i + 0.5 : i + 1);
-                            }}
-                            onMouseMove={(e) => {
-                                const { left, width } = e.currentTarget.getBoundingClientRect();
-                                const x = e.clientX - left;
-                                setHoverRating(x < width / 2 ? i + 0.5 : i + 1);
-                            }}
+                            onClick={() => setRating(i + 1)}
+                            onMouseEnter={() => setHoverRating(i + 1)}
                             onMouseLeave={() => setHoverRating(0)}
                         >
                             {currentRating >= i + 1 ? (
                                 <FaStar className="text-yellow-400 drop-shadow-md" />
-                            ) : currentRating >= i + 0.5 ? (
-                                <FaStarHalfAlt className="text-yellow-400 drop-shadow-md" />
                             ) : (
                                 <FaRegStar className="text-gray-300" />
                             )}
@@ -86,10 +96,11 @@ const NurseReview = ({ nurseId, userId, onSubmitReview }) => {
             {/* Submit Button */}
             <button
                 onClick={handleSubmit}
-                className="w-full flex justify-center items-center gap-2 bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-semibold py-2.5 rounded-xl hover:from-blue-700 hover:to-indigo-700 transition-all"
+                disabled={submitting}
+                className="w-full flex justify-center items-center gap-2 bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-semibold py-2.5 rounded-xl hover:from-blue-700 hover:to-indigo-700 transition-all disabled:opacity-60 disabled:cursor-not-allowed"
             >
                 <SendHorizonal size={18} />
-                Submit Review
+                {submitting ? "Submitting..." : "Submit Review"}
             </button>
 
             <ToastContainer position="top-right" autoClose={2000} />

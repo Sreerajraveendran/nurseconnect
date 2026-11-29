@@ -161,14 +161,17 @@ describe("/nurse", () => {
     expect(res.status).toBe(400);
   });
 
-  it("lets a nurse accept the agreement for themselves only", async () => {
+  it("sets the agreement only from a confirmed payment, or by an admin - never by the nurse", async () => {
     const a = await registerNurse(api);
     const b = await registerNurse(api);
-    const own = await api().put(`/nurse/agreement/${a.id}`).set(bearer(a.token)).send({ agreement: true });
-    expect(own.status).toBe(200);
-    expect(own.body.data.agreement).toBe(true);
-    const other = await api().put(`/nurse/agreement/${b.id}`).set(bearer(a.token)).send({ agreement: true });
-    expect(other.status).toBe(403);
+    const admin = await createAdmin(api);
+    // A nurse setting her own flag would skip the fee.
+    expect((await api().put(`/nurse/agreement/${a.id}`).set(bearer(a.token)).send({ agreement: true })).status).toBe(403);
+    expect((await api().put(`/nurse/agreement/${b.id}`).set(bearer(a.token)).send({ agreement: true })).status).toBe(403);
+
+    const manual = await api().put(`/nurse/agreement/${a.id}`).set(bearer(admin.token)).send({ agreement: true });
+    expect(manual.status).toBe(200);
+    expect(manual.body.data.agreement).toBe(true);
   });
 
   it("lets staff browse nurses but not other nurses", async () => {

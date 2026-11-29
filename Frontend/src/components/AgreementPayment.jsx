@@ -6,13 +6,13 @@ import "react-toastify/dist/ReactToastify.css";
 import { useNursedata, useNursePayment } from "../store";
 
 const NursePaymentPage = () => {
-    const agreementnurse = useNursedata((state) => state.agreementnurse)
+    const fetchNurse = useNursedata((state) => state.fetchNurse)
     const stripe = useStripe();
     const elements = useElements();
     const navigate = useNavigate();
     const nurse = useNursedata((state) => state.Nurse)
     console.log(nurse._id)
-    const { clientSecret, createPaymentIntent, loading, error } = useNursePayment();
+    const { clientSecret, createPaymentIntent, confirmAgreement, loading, error } = useNursePayment();
 
     const [processing, setProcessing] = useState(false);
 
@@ -50,14 +50,19 @@ const NursePaymentPage = () => {
             setProcessing(false);
         } else if (paymentIntent.status === "succeeded") {
             toast.success("Payment successful!");
-            try {
-                await agreementnurse(nurse._id, true);
-            } catch (err) {
-                toast.error("Failed to update agreement status");
-                console.error(err);
-                setProcessing(false);
-                return;
-            } navigate("/agreement", { replace: true });
+            // The server confirms with Stripe and sets the agreement (the
+            // webhook may already have). Wait until the profile shows it.
+            await confirmAgreement(paymentIntent.id);
+            let agreed = false;
+            for (let attempt = 0; attempt < 10 && !agreed; attempt += 1) {
+                await fetchNurse(nurse._id);
+                agreed = useNursedata.getState().Nurse?.agreement === true;
+                if (!agreed) await new Promise((resolve) => setTimeout(resolve, 1000));
+            }
+            if (!agreed) {
+                toast.info("Payment received - your account will be activated shortly.");
+            }
+            navigate("/agreement", { replace: true });
         } else {
             toast.error("Payment failed.");
             setProcessing(false);

@@ -14,6 +14,8 @@ router.post(
     body: z.object({
       nurse: objectId,
       job: objectId.optional(),
+      // The attendance record this pays for (marked paid once Stripe confirms).
+      attendance: objectId.optional(),
       amount: z.coerce.number().positive("Amount must be greater than zero"),
       currency: z.string().length(3).toLowerCase().default("inr"),
     }),

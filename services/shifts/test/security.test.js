@@ -107,10 +107,12 @@ describe("attendance", () => {
     expect((await api().get(`/attendance/${w.attendance._id}`).set(bearer(w.h1.token))).status).toBe(200);
   });
 
-  it("can only be recorded or marked paid by the hospital that posted the job", async () => {
+  it("is recorded only by the hospital that posted the job, and marked paid only by a confirmed payment or an admin", async () => {
     expect((await api().post("/attendance/create").set(bearer(w.h2.token)).send({ attendanceData: w.offer._id })).status).toBe(403);
     expect((await api().put(`/attendance/${w.attendance._id}/payment`).set(bearer(w.h2.token)).send({ payment: true })).status).toBe(403);
-    expect((await api().put(`/attendance/${w.attendance._id}/payment`).set(bearer(w.h1.token)).send({ payment: true })).status).toBe(200);
+    // Even the owning hospital cannot mark its own shift paid without paying.
+    expect((await api().put(`/attendance/${w.attendance._id}/payment`).set(bearer(w.h1.token)).send({ payment: true })).status).toBe(403);
+    expect((await api().put(`/attendance/${w.attendance._id}/payment`).set(bearer(w.admin.token)).send({ payment: true })).status).toBe(200);
     expect((await api().post("/attendance/create").set(bearer(w.h1.token)).send({ attendanceData: "64b000000000000000000000" })).status).toBe(404);
   });
 });

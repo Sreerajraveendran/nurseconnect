@@ -164,6 +164,21 @@ at `http://localhost:5000`. No service container publishes a port of its own.
 | `docker compose down`                  | Stop; database and uploads survive      |
 | `docker compose down -v`               | Stop and **delete** all data            |
 
+### Stripe webhook (local)
+
+Install the [Stripe CLI](https://docs.stripe.com/stripe-cli), then:
+
+```bash
+stripe login
+stripe listen --forward-to localhost:5000/payment/webhook
+# copy the printed whsec_... into STRIPE_WEBHOOK_SECRET in .env, then:
+docker compose up -d payments
+stripe trigger payment_intent.succeeded   # optional: send a test event
+```
+
+`stripe listen` must keep running while you test. Without a secret the
+webhook answers 503 and payments still settle through the browser's sync.
+
 ### Things worth knowing
 
 **The containerised database is separate from your local one.** Compose runs its
@@ -254,6 +269,15 @@ How the services cooperate:
   a URL. A 60 s fallback refresh covers a dropped connection. See
   [`useLiveData`](Frontend/src/hooks/useLiveData.js) and
   [`packages/common/src/events.js`](packages/common/src/events.js).
+- **Payments are confirmed by Stripe, not the browser.** Stripe calls
+  `POST /payment/webhook` (signature-verified, each event applied once). The
+  payments service records the outcome and publishes `payment.succeeded`,
+  `payment.failed`, `payment.refunded` or `agreement.paid` to RabbitMQ; shifts
+  marks the paid shift paid and identity sets the nurse's agreement, each from
+  a durable queue so nothing is lost while a service is down. Marking a shift
+  paid or setting an agreement by hand is admin-only. If the webhook is late
+  or not configured, the browser's sync (`/payment/update-status`,
+  `/nursePay/agreement/confirm`) asks Stripe and has the same effect.
 - **Failure isolation.** If `trust` is down, only its routes answer 503. If the
   identity service is down, trust's list endpoints answer 503 while everything
   that needs no account details keeps working.

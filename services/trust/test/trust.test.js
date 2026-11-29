@@ -34,7 +34,7 @@ describe("/ratings", () => {
     expect((await api().post("/ratings/create").set(bearer(hospital.token)).send({ nurse: nurse.id, rating: 9 })).status)
       .toBe(400);
 
-    const list = await api().get("/ratings/getreviews");
+    const list = await api().get("/ratings/getreviews").set(bearer(hospital.token));
     expect(list.status).toBe(200);
     expect(list.body.total).toEqual(list.body.data); // historic key
     expect(list.body.data[0]).toMatchObject({
@@ -53,7 +53,7 @@ describe("/ratings", () => {
     await api().post("/ratings/create").set(bearer(hospital.token)).send({ nurse: nurse.id, rating: 5 });
 
     await identityApi().put(`/nurse/verify/${nurse.id}`).set(bearer(admin.token)).send({ verified: true });
-    const list = await api().get("/ratings/getreviews");
+    const list = await api().get("/ratings/getreviews").set(bearer(hospital.token));
     expect(list.body.data[0].nurse.verified).toBe(true);
   });
 });
@@ -168,5 +168,26 @@ describe("/certificate/allRequests scoping", () => {
     expect(await list(n1)).toEqual([r1._id]);
     expect(await list(n2)).toEqual([r2._id]);
     expect((await list(admin)).sort()).toEqual([r1._id, r2._id].sort());
+  });
+});
+
+describe("/ratings/getreviews scoping", () => {
+  it("needs a login; a nurse sees only reviews about herself, staff see all", async () => {
+    const [h1, h2, asha, other] = await Promise.all([
+      registerRecruiter(identityApi, "hospital"),
+      registerRecruiter(identityApi, "hospital"),
+      registerNurse(identityApi),
+      registerNurse(identityApi),
+    ]);
+    await api().post("/ratings/create").set(bearer(h1.token)).send({ nurse: asha.id, rating: 5 });
+    await api().post("/ratings/create").set(bearer(h2.token)).send({ nurse: other.id, rating: 3 });
+
+    expect((await api().get("/ratings/getreviews")).status).toBe(401);
+
+    const about = async (who) => (await api().get("/ratings/getreviews").set(bearer(who.token))).body.data.map((r) => r.nurse._id);
+    expect(await about(asha)).toEqual([asha.id]);
+    expect(await about(other)).toEqual([other.id]);
+    // A hospital vetting applicants sees every nurse's reviews.
+    expect((await about(h1)).sort()).toEqual([asha.id, other.id].sort());
   });
 });

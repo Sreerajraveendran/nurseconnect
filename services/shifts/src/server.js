@@ -3,6 +3,7 @@ import env from "./config/env.js";
 import { connectDatabase, disconnectDatabase } from "./config/db.js";
 import { connectRedis, disconnectRedis } from "./config/redis.js";
 import { createApp } from "./app.js";
+import { startConsumers } from "./consumers.js";
 
 runService({
   name: "Shifts service",
@@ -17,6 +18,8 @@ runService({
     await connectRedis();
     // Publishes change events for the realtime service.
     await connectEvents({ url: env.RABBITMQ_URL, serviceName: "shifts", isProduction: env.isProduction });
+    // Marks shifts paid when Stripe confirms their payment.
+    await startConsumers();
     logger.info(`Applications from ${env.JOBS_URL}`);
   },
   async stop() {

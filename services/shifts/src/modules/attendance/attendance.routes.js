@@ -23,10 +23,13 @@ router.post(
 
 router.get("/allAttendance", authenticate, controller.listAll);
 
+// Shifts are marked paid by the Stripe webhook (consumers.js). This manual
+// override is for admins only: a hospital could otherwise mark a shift paid
+// without paying.
 router.put(
   "/:id/payment",
   authenticate,
-  authorize(ROLES.HOSPITAL, ROLES.ADMIN),
+  authorize(ROLES.ADMIN),
   validate({ params: idParam, body: z.object({ payment: z.boolean() }) }),
   controller.setPaymentFlag,
 );

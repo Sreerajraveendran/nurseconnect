@@ -7,8 +7,9 @@ import { UPLOAD_URL_PREFIX } from "./upload.js";
 
 /**
  * The Express app every NurseConnect service starts from: security headers,
- * CORS allowlist, body parsing, the shared rate limit, /healthz, optional
- * /uploads serving, the service's own routes, then 404 and the error sink.
+ * CORS allowlist, optional raw-body routes, body parsing, the shared rate
+ * limit, /healthz, optional /uploads serving, the service's own routes, then
+ * 404 and the error sink.
  */
 export function createServiceApp({
   isProduction = false,
@@ -17,6 +18,7 @@ export function createServiceApp({
   apiLimiter,
   storage,
   routes,
+  rawBodyRoutes,
 }) {
   const app = express();
 
@@ -45,6 +47,10 @@ export function createServiceApp({
       credentials: true,
     }),
   );
+
+  // Routes that must see the exact bytes sent - e.g. a Stripe webhook, whose
+  // signature covers the raw body - are mounted before the body parsers.
+  if (rawBodyRoutes) app.use(rawBodyRoutes);
 
   app.use(express.json({ limit: "1mb" }));
   app.use(express.urlencoded({ extended: true, limit: "1mb" }));

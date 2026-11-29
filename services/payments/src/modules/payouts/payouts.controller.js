@@ -17,7 +17,12 @@ export const createLoginLink = asyncHandler(async (req, res) => {
   res.status(200).json(link);
 });
 
-export const createAgreementIntent = asyncHandler(async (_req, res) => {
-  const result = await payoutsService.createAgreementIntent();
+export const confirmAgreement = asyncHandler(async (req, res) => {
+  const result = await payoutsService.confirmAgreementPayment(req.principal.id, req.body.paymentIntentId);
+  res.status(200).json(result);
+});
+
+export const createAgreementIntent = asyncHandler(async (req, res) => {
+  const result = await payoutsService.createAgreementIntent(req.principal.id);
   res.status(200).json(result);
 });

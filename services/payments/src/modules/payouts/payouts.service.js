@@ -1,6 +1,6 @@
 import stripe from "../../config/stripe.js";
 import env from "../../config/env.js";
-import { logger, ApiError } from "@nurseconnect/common";
+import { ApiError, logger, publishEvent } from "@nurseconnect/common";
 import { attachStripeAccount, findPayoutProfile } from "../../clients/identity.js";
 
 /**
@@ -71,13 +71,40 @@ export async function createLoginLink(nurseId) {
  * The amount is fixed server-side. The previous version accepted it from the
  * request body with a default, which let a caller set their own fee to 1 paisa.
  */
-export async function createAgreementIntent() {
+export async function createAgreementIntent(nurseId) {
   const paymentIntent = await stripe.paymentIntents.create({
     amount: env.AGREEMENT_FEE_PAISE,
     currency: "inr",
     automatic_payment_methods: { enabled: true },
     description: "NurseConnect platform agreement fee",
+    // The webhook sets this nurse's agreement once Stripe confirms payment.
+    metadata: { purpose: "agreement", nurseId: String(nurseId) },
   });
 
   return { clientSecret: paymentIntent.client_secret };
+}
+
+/**
+ * Fallback for the agreement fee when the webhook is late or not configured:
+ * asks Stripe (not the browser) whether this nurse's agreement payment
+ * succeeded, and if so announces `agreement.paid`, as the webhook would.
+ * Setting the agreement twice is harmless, so a webhook arriving too is fine.
+ */
+export async function confirmAgreementPayment(nurseId, paymentIntentId) {
+  let intent;
+  try {
+    intent = await stripe.paymentIntents.retrieve(paymentIntentId);
+  } catch (error) {
+    // An id Stripe does not know is the caller's mistake, not our fault.
+    if (error?.code === "resource_missing") throw ApiError.notFound("Payment not found");
+    throw error;
+  }
+  if (intent.metadata?.purpose !== "agreement" || intent.metadata?.nurseId !== String(nurseId)) {
+    throw ApiError.forbidden("That payment is not your agreement fee");
+  }
+  if (intent.status !== "succeeded") {
+    return { confirmed: false, status: intent.status };
+  }
+  await publishEvent("agreement.paid", { nurse: String(nurseId), paymentIntentId: intent.id });
+  return { confirmed: true, status: intent.status };
 }

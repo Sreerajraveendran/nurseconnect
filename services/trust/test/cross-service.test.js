@@ -48,7 +48,7 @@ describe("identity unavailable", () => {
 
     await stopIdentity();
 
-    const list = await api().get("/ratings/getreviews");
+    const list = await api().get("/ratings/getreviews").set(bearer(hospital.token));
     expect(list.status).toBe(503);
     expect(list.body).toEqual({ success: false, message: "The identity service is unavailable" });
 

@@ -20,7 +20,10 @@ router.post(
   controller.create,
 );
 
-// Ratings are shown on public nurse profiles.
-router.get("/getreviews", controller.listAll);
+// Signed-in callers only, scoped in the controller: a nurse sees the reviews
+// about herself; hospitals, recruiters and admins see all (they review
+// applicants' ratings). It used to be public - every review of every nurse,
+// with reviewer names, to anyone.
+router.get("/getreviews", authenticate, controller.listAll);
 
 export default router;

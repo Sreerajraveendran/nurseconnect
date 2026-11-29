@@ -9,6 +9,7 @@ import { describe, expect, it } from "vitest";
 import {
   apply,
   bearer,
+  createAdmin,
   createJob,
   registerNurse,
   registerRecruiter,
@@ -91,9 +92,13 @@ describe("/notifications, /confirmation, /attendance - shift lifecycle", () => {
     const one = await api().get(`/attendance/${attendance.body._id}`).set(bearer(hospital.token));
     expect(one.body.data._id).toBe(attendance.body._id);
 
+    // "Paid" comes from the Stripe webhook; by hand it is an admin-only override.
+    const admin = await createAdmin(api);
     const paid = await api()
-      .put(`/attendance/${attendance.body._id}/payment`).set(bearer(hospital.token)).send({ payment: true });
+      .put(`/attendance/${attendance.body._id}/payment`).set(bearer(admin.token)).send({ payment: true });
     expect(paid.body).toMatchObject({ success: true, message: "payment updated", data: { payment: true } });
+    expect((await api().put(`/attendance/${attendance.body._id}/payment`).set(bearer(hospital.token)).send({ payment: true })).status)
+      .toBe(403);
     expect((await api().put(`/attendance/${attendance.body._id}/payment`).set(bearer(nurse.token)).send({ payment: true })).status)
       .toBe(403);
   });

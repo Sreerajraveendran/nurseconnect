@@ -8,6 +8,12 @@ const nextId = (prefix) => `${prefix}_${++counter}`;
 /** PaymentIntent id -> status, so tests can move a payment along. */
 export const intentStatus = new Map();
 
+/** PaymentIntent ids whose charge has been refunded. */
+export const refundedIntents = new Set();
+
+/** PaymentIntent id -> metadata it was created with. */
+const intentMetadata = new Map();
+
 export const fakeStripe = {
   accounts: {
     create: async () => ({ id: nextId("acct") }),
@@ -18,15 +24,17 @@ export const fakeStripe = {
     create: async ({ account }) => ({ url: `https://stripe.test/onboard/${account}` }),
   },
   paymentIntents: {
-    create: async () => {
+    create: async ({ metadata } = {}) => {
       const id = nextId("pi");
       intentStatus.set(id, "requires_payment_method");
+      intentMetadata.set(id, metadata ?? {});
       return { id, client_secret: `${id}_secret` };
     },
     retrieve: async (id) => ({
       id,
       status: intentStatus.get(id) ?? "processing",
-      latest_charge: { receipt_url: `https://stripe.test/receipt/${id}` },
+      metadata: intentMetadata.get(id) ?? {},
+      latest_charge: { receipt_url: `https://stripe.test/receipt/${id}`, refunded: refundedIntents.has(id) },
     }),
     list: async () => ({ data: [] }),
   },

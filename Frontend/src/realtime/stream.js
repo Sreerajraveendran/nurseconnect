@@ -20,6 +20,15 @@ let connecting = false;
 let retryMs = 2000;
 let retryTimer = null;
 let hadConnection = false;
+let idleTimer = null;
+
+/**
+ * How long the stream stays open after the last screen stops listening.
+ * Page changes unmount every listener for a moment (the Navbar lives inside
+ * each page), and closing at once meant a new ticket and connection on every
+ * click. Within this grace period the next page reuses the open stream.
+ */
+const IDLE_CLOSE_MS = 5000;
 
 function notify(kind) {
   for (const listener of listeners) {
@@ -73,6 +82,8 @@ async function connect() {
 
 /** Closes the stream (sign-out). Listeners stay registered for the next login. */
 export function stopStream() {
+  clearTimeout(idleTimer);
+  idleTimer = null;
   clearTimeout(retryTimer);
   retryTimer = null;
   source?.close();
@@ -87,10 +98,18 @@ export function stopStream() {
 export function onLiveChange(kinds, onChange) {
   const listener = { kinds: new Set(kinds), onChange };
   listeners.add(listener);
+  clearTimeout(idleTimer);
+  idleTimer = null;
   connect();
   return () => {
     listeners.delete(listener);
-    if (listeners.size === 0) stopStream();
+    if (listeners.size === 0) {
+      clearTimeout(idleTimer);
+      idleTimer = setTimeout(() => {
+        idleTimer = null;
+        if (listeners.size === 0) stopStream();
+      }, IDLE_CLOSE_MS);
+    }
   };
 }
 
