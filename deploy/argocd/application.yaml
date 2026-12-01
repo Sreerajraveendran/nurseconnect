@@ -12,7 +12,8 @@ spec:
   source:
     repoURL: https://github.com/Sreerajraveendran/nurseconnect.git
     targetRevision: main
-    path: deploy/k8s/overlays/local
+    # Images from GHCR, tag written by CI (.github/workflows/images.yml).
+    path: deploy/k8s/overlays/gitops
   destination:
     server: https://kubernetes.default.svc
     namespace: nurseconnect

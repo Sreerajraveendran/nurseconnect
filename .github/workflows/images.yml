@@ -1,0 +1,113 @@
+# CI for the GitOps loop:
+#   push to main -> test -> build the 7 images -> push to GHCR
+#   -> write the new tag into deploy/k8s/overlays/gitops -> Argo CD rolls it out.
+# The tag is the commit's first 12 characters, so every deploy maps to a commit
+# and rolling back is reverting the "deploy:" commit.
+name: images
+
+on:
+  push:
+    branches: [main]
+    # Code only. The deploy commit touches deploy/ and so never re-triggers this.
+    paths:
+      - "services/**"
+      - "packages/**"
+      - "Frontend/**"
+      - "package.json"
+      - "package-lock.json"
+      - ".dockerignore"
+      - ".github/workflows/images.yml"
+  workflow_dispatch:
+
+# One run at a time, in order: two runs must not race to write the tag.
+concurrency:
+  group: images-main
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  # GHCR names must be lower case.
+  REGISTRY: ghcr.io/sreerajraveendran
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+
+  build:
+    needs: test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: true
+      matrix:
+        service: [identity, jobs, payments, trust, shifts, realtime, web]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Image name and Dockerfile
+        id: meta
+        run: |
+          echo "tag=${GITHUB_SHA::12}" >> "$GITHUB_OUTPUT"
+          if [ "${{ matrix.service }}" = "web" ]; then
+            echo "dockerfile=Frontend/Dockerfile" >> "$GITHUB_OUTPUT"
+          else
+            echo "dockerfile=services/${{ matrix.service }}/Dockerfile" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ${{ steps.meta.outputs.dockerfile }}
+          push: true
+          tags: ${{ env.REGISTRY }}/nurseconnect-${{ matrix.service }}:${{ steps.meta.outputs.tag }}
+          # Links the package to this repository on GitHub.
+          labels: org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+          # Only the web image uses these. VITE_* is baked into the bundle: the
+          # address the browser uses for the gateway. The Stripe key is public
+          # (pk_test_...), so it is a repository Variable, not a Secret.
+          build-args: |
+            VITE_BASE_URL=http://localhost:5000
+            VITE_STRIPE_PUBLISHABLE_KEY=${{ vars.VITE_STRIPE_PUBLISHABLE_KEY }}
+          cache-from: type=gha,scope=${{ matrix.service }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.service }}
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Write the new tag into the gitops overlay
+        run: |
+          tag="${GITHUB_SHA::12}"
+          file=deploy/k8s/overlays/gitops/kustomization.yaml
+          sed -i -E "s/^(\s+newTag:).*/\1 \"${tag}\"/" "$file"
+          git diff --stat
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "deploy: images ${tag} [skip ci]"
+          # main may have moved while the images were building.
+          git pull --rebase origin main
+          git push origin HEAD:main

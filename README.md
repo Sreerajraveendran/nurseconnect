@@ -247,9 +247,17 @@ From then on Git is the source of truth:
 - A manifest change reaches the cluster once it is **merged to `main`** (Argo CD
   checks every ~3 minutes). Local edits and `kubectl edit` are undone by self-heal,
   and `k8s-up.ps1` no longer applies local manifests.
-- Code changes still go through `k8s-up.ps1 -Build` (images are built locally, tag
-  `local`); Argo CD manages only the YAML.
+- Code changes ship through CI ([`.github/workflows/images.yml`](.github/workflows/images.yml)):
+  a push to `main` that touches code runs the tests, builds the 7 images, pushes
+  them to `ghcr.io/sreerajraveendran/nurseconnect-<service>:<commit>` and commits
+  the new tag to [`deploy/k8s/overlays/gitops`](deploy/k8s/overlays/gitops)
+  (`deploy: images <tag> [skip ci]`). Argo CD then rolls it out.
+  Rolling back = reverting that deploy commit.
+- The GHCR packages are public, so the cluster pulls without credentials. The web
+  image's Stripe key comes from the repository variable `VITE_STRIPE_PUBLISHABLE_KEY`.
 - Status: `kubectl -n argocd get application nurseconnect`.
+- `overlays/local` (images built on this machine with `k8s-up.ps1 -Build`) remains
+  for working without Argo CD and CI.
 
 The browser uses the same URLs as with compose: web on http://localhost:5173, the
 gateway on http://localhost:5000 (published on 127.0.0.1 only, see

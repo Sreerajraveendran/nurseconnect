@@ -15,9 +15,10 @@
   Rebuild and reload the images (after a code change). Pods are restarted.
 .PARAMETER GitOps
   Install Argo CD (core: no web UI, to fit the Docker VM's memory) and hand the
-  app to it (deploy/argocd/application.yaml). Argo CD deploys from GitHub main,
-  so manifest changes must be merged there first. Once Argo CD manages the app,
-  later runs without -GitOps leave deploying to it.
+  app to it (deploy/argocd/application.yaml): it deploys deploy/k8s/overlays/gitops
+  from GitHub main, with the images GitHub Actions builds and pushes to GHCR.
+  Once Argo CD manages the app, later runs without -GitOps leave deploying to it
+  and do not build local images.
 #>
 param([switch]$Build, [switch]$GitOps)
 
@@ -281,9 +282,20 @@ Kc wait node --all --for=condition=Ready --timeout=180s; Check
 # second copy costs ~25 MB.
 Kc -n kube-system scale deployment coredns --replicas=2 | Out-Null; Check
 
+# Which overlay Argo CD deploys, if it manages the app: "overlays/gitops" means
+# images come from GHCR (built by CI), so local builds are not used.
+$argoPath = Kc -n argocd get application nurseconnect -o "jsonpath={.spec.source.path}" 2>$null
+$argoManaged = ($LASTEXITCODE -eq 0 -and $argoPath)
+$ciImages = ($argoManaged -and $argoPath -match "overlays/gitops")
+
 # ---------------------------------------------------------------- images
 $reloaded = $false
-if ($Build -or $created -or -not (Test-ImagesLoaded)) {
+if ($ciImages) {
+    if ($Build) {
+        Write-Warning ("Images come from CI now (GitHub Actions -> GHCR -> Argo CD): push your code to main " +
+            "instead of -Build. Local images are only used with deploy/k8s/overlays/local.")
+    }
+} elseif ($Build -or $created -or -not (Test-ImagesLoaded)) {
     Step "Building images"
     $e = Read-DotEnv (Join-Path $root ".env")
     $viteBase = if ($e["VITE_BASE_URL"]) { $e["VITE_BASE_URL"] } else { "http://localhost:5000" }
@@ -310,12 +322,9 @@ if ($LASTEXITCODE -ne 0) { Kc create namespace $ns | Out-Null; Check }
 $secretsChanged = Sync-Secrets
 
 # ---------------------------------------------------------------- deploy
-Kc -n argocd get application nurseconnect *> $null
-$argoManaged = ($LASTEXITCODE -eq 0)
-
 if ($GitOps) {
     Install-ArgoCore
-    Step "Handing NurseConnect to Argo CD (deploys deploy/k8s/overlays/local from GitHub main)"
+    Step "Handing NurseConnect to Argo CD (deploys deploy/k8s/overlays/gitops from GitHub main)"
     Kc apply -f (Join-Path $root "deploy\argocd\project.yaml") | Out-Null; Check
     Kc apply -f (Join-Path $root "deploy\argocd\application.yaml") | Out-Null; Check
     Kc -n argocd wait application/nurseconnect --for=jsonpath='{.status.sync.status}'=Synced --timeout=300s; Check

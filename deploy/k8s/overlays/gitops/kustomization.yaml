@@ -1,0 +1,43 @@
+# What Argo CD deploys (deploy/argocd/application.yaml): the local overlay with
+# the images CI builds and pushes to GHCR (.github/workflows/images.yml).
+#
+# newTag is written by CI after every successful build of main - do not edit
+# it by hand; to roll back, revert the "deploy: images ..." commit.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - ../local
+
+images:
+  - name: nurseconnect-identity
+    newName: ghcr.io/sreerajraveendran/nurseconnect-identity
+    newTag: "pending-first-ci-build"
+  - name: nurseconnect-jobs
+    newName: ghcr.io/sreerajraveendran/nurseconnect-jobs
+    newTag: "pending-first-ci-build"
+  - name: nurseconnect-payments
+    newName: ghcr.io/sreerajraveendran/nurseconnect-payments
+    newTag: "pending-first-ci-build"
+  - name: nurseconnect-trust
+    newName: ghcr.io/sreerajraveendran/nurseconnect-trust
+    newTag: "pending-first-ci-build"
+  - name: nurseconnect-shifts
+    newName: ghcr.io/sreerajraveendran/nurseconnect-shifts
+    newTag: "pending-first-ci-build"
+  - name: nurseconnect-realtime
+    newName: ghcr.io/sreerajraveendran/nurseconnect-realtime
+    newTag: "pending-first-ci-build"
+  - name: nurseconnect-web
+    newName: ghcr.io/sreerajraveendran/nurseconnect-web
+    newTag: "pending-first-ci-build"
+
+# The base uses imagePullPolicy: Never for images loaded by `kind load`; these
+# come from GHCR. Each tag is a unique commit, so a pulled image never changes.
+patches:
+  - target:
+      kind: Deployment
+    patch: |-
+      - op: replace
+        path: /spec/template/spec/containers/0/imagePullPolicy
+        value: IfNotPresent
