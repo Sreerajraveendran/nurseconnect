@@ -41,3 +41,6 @@ desktop.ini
 
 # Test run artefacts
 **/test-uploads/
+
+# kind binary for the local Kubernetes cluster (scripts/k8s-up.ps1)
+.tools/

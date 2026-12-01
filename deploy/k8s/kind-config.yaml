@@ -1,0 +1,24 @@
+# kind cluster for NurseConnect: one node (the Docker VM has ~3.5 GB).
+# The node is a Docker container ("nurseconnect-control-plane"); pods run inside
+# it on containerd. Stopping that container pauses the whole cluster and keeps
+# its data (scripts/k8s-stop.ps1); only `kind delete cluster` removes it.
+#
+# The browser reaches the app on the same ports as docker compose, so
+# VITE_BASE_URL, CORS_ORIGINS and the Stripe return URLs stay unchanged:
+#   http://localhost:5173  web      (Service web,     NodePort 30173)
+#   http://localhost:5000  gateway  (Service gateway, NodePort 30500)
+# Published on 127.0.0.1 only, not on the LAN.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: nurseconnect
+nodes:
+  - role: control-plane
+    extraPortMappings:
+      - containerPort: 30500
+        hostPort: 5000
+        listenAddress: "127.0.0.1"
+        protocol: TCP
+      - containerPort: 30173
+        hostPort: 5173
+        listenAddress: "127.0.0.1"
+        protocol: TCP

@@ -1,0 +1,37 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: nurseconnect
+
+# Secrets are not here: scripts/k8s-up.ps1 creates nurseconnect-secrets and
+# seaweedfs-s3-config from .env, so no secret is ever committed.
+resources:
+  - namespace.yaml
+  - config.yaml
+  - data/redis.yaml
+  - data/mongodb.yaml
+  - data/rabbitmq.yaml
+  - data/objectstore.yaml
+  - apps/identity.yaml
+  - apps/jobs.yaml
+  - apps/payments.yaml
+  - apps/trust.yaml
+  - apps/shifts.yaml
+  - apps/realtime.yaml
+  - apps/gateway.yaml
+  - apps/web.yaml
+
+configMapGenerator:
+  # Kubernetes copy of services/gateway/nginx.conf: kube-dns resolver and
+  # full service names instead of Docker's DNS and compose names.
+  - name: gateway-nginx-config
+    files:
+      - default.conf=apps/nginx-k8s.conf
+  # Copy of services/mongo/init-users.js (kustomize cannot read files outside
+  # this folder). Runs on a fresh Mongo volume and creates one login per service.
+  - name: mongo-init-users
+    files:
+      - init-users.js=data/init-users.js
+
+generatorOptions:
+  disableNameSuffixHash: true
