@@ -12,25 +12,25 @@ resources:
 images:
   - name: nurseconnect-identity
     newName: ghcr.io/sreerajraveendran/nurseconnect-identity
-    newTag: "pending-first-ci-build"
+    newTag: "ee12d6aa1635"
   - name: nurseconnect-jobs
     newName: ghcr.io/sreerajraveendran/nurseconnect-jobs
-    newTag: "pending-first-ci-build"
+    newTag: "ee12d6aa1635"
   - name: nurseconnect-payments
     newName: ghcr.io/sreerajraveendran/nurseconnect-payments
-    newTag: "pending-first-ci-build"
+    newTag: "ee12d6aa1635"
   - name: nurseconnect-trust
     newName: ghcr.io/sreerajraveendran/nurseconnect-trust
-    newTag: "pending-first-ci-build"
+    newTag: "ee12d6aa1635"
   - name: nurseconnect-shifts
     newName: ghcr.io/sreerajraveendran/nurseconnect-shifts
-    newTag: "pending-first-ci-build"
+    newTag: "ee12d6aa1635"
   - name: nurseconnect-realtime
     newName: ghcr.io/sreerajraveendran/nurseconnect-realtime
-    newTag: "pending-first-ci-build"
+    newTag: "ee12d6aa1635"
   - name: nurseconnect-web
     newName: ghcr.io/sreerajraveendran/nurseconnect-web
-    newTag: "pending-first-ci-build"
+    newTag: "ee12d6aa1635"
 
 # The base uses imagePullPolicy: Never for images loaded by `kind load`; these
 # come from GHCR. Each tag is a unique commit, so a pulled image never changes.
