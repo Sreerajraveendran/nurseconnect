@@ -70,6 +70,13 @@ spec:
                   key: RABBITMQ_PASSWORD
             - name: RABBITMQ_NODENAME
               value: "rabbit@rabbitmq"
+            # One Erlang scheduler, and no busy-waiting when idle: the broker
+            # handles a few events a minute here, and the default (one
+            # spinning scheduler per CPU) costs memory and idle CPU.
+            - name: RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS
+              value: "+S 1:1 +sbwt none +sbwtdcpu none +sbwtdio none"
+            - name: RABBITMQ_ENABLED_PLUGINS_FILE
+              value: /etc/rabbitmq-plugins/enabled_plugins
           startupProbe:
             exec:
               command:
@@ -109,6 +116,15 @@ spec:
           volumeMounts:
             - name: rabbitmq-data
               mountPath: /var/lib/rabbitmq
+            - name: plugins
+              mountPath: /etc/rabbitmq-plugins
+              readOnly: true
+      volumes:
+        # No plugins: the management UI and Prometheus endpoint are unused
+        # (nothing in the app or the cluster reads them) and cost ~30-40 MB.
+        - name: plugins
+          configMap:
+            name: rabbitmq-plugins
   volumeClaimTemplates:
     - metadata:
         name: rabbitmq-data
@@ -119,3 +135,12 @@ spec:
         resources:
           requests:
             storage: 2Gi
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: rabbitmq-plugins
+  namespace: nurseconnect
+data:
+  # Erlang term: an empty plugin list.
+  enabled_plugins: "[]."
