@@ -276,8 +276,10 @@ Wait-ApiServer
 Repair-Kubelet
 Disable-LeaderElection
 Kc wait node --all --for=condition=Ready --timeout=180s; Check
-# kind starts two CoreDNS copies; on one node the second only costs memory.
-Kc -n kube-system scale deployment coredns --replicas=1 | Out-Null; Check
+# Keep kind's two CoreDNS copies: with one, a busy moment makes DNS slow for
+# every pod at once (seen as Argo CD failing to reach its repo-server). A
+# second copy costs ~25 MB.
+Kc -n kube-system scale deployment coredns --replicas=2 | Out-Null; Check
 
 # ---------------------------------------------------------------- images
 $reloaded = $false
@@ -314,6 +316,7 @@ $argoManaged = ($LASTEXITCODE -eq 0)
 if ($GitOps) {
     Install-ArgoCore
     Step "Handing NurseConnect to Argo CD (deploys deploy/k8s/overlays/local from GitHub main)"
+    Kc apply -f (Join-Path $root "deploy\argocd\project.yaml") | Out-Null; Check
     Kc apply -f (Join-Path $root "deploy\argocd\application.yaml") | Out-Null; Check
     Kc -n argocd wait application/nurseconnect --for=jsonpath='{.status.sync.status}'=Synced --timeout=300s; Check
 } elseif ($argoManaged) {

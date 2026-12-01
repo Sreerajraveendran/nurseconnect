@@ -1,0 +1,20 @@
+# Argo CD project for NurseConnect, applied by `scripts/k8s-up.ps1 -GitOps`.
+# Argo CD core has no API server, which is what creates the "default" project
+# in a full install, so the app gets its own project. It also limits what Argo
+# CD may do for this app: only this repository, only the nurseconnect
+# namespace, and no cluster-wide objects except that namespace itself.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: nurseconnect
+  namespace: argocd
+spec:
+  description: NurseConnect on the local kind cluster
+  sourceRepos:
+    - https://github.com/Sreerajraveendran/nurseconnect.git
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: nurseconnect
+  clusterResourceWhitelist:
+    - group: ""
+      kind: Namespace

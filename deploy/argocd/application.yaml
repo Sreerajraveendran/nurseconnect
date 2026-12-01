@@ -8,7 +8,7 @@ metadata:
   name: nurseconnect
   namespace: argocd
 spec:
-  project: default
+  project: nurseconnect # deploy/argocd/project.yaml
   source:
     repoURL: https://github.com/Sreerajraveendran/nurseconnect.git
     targetRevision: main
