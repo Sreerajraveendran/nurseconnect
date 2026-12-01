@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: nurseconnect
+  labels:
+    app.kubernetes.io/name: nurseconnect
+    app.kubernetes.io/part-of: nurseconnect

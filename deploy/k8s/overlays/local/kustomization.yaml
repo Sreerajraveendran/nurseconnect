@@ -1,0 +1,49 @@
+# Local kind cluster (deploy/k8s/kind-config.yaml).
+#   kubectl apply -k deploy/k8s/overlays/local
+# Images are built on this machine and loaded into the node by
+# scripts/k8s-up.ps1 (tag "local"); nothing is pulled from a registry.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - ../../base
+
+images:
+  - name: nurseconnect-identity
+    newTag: local
+  - name: nurseconnect-jobs
+    newTag: local
+  - name: nurseconnect-payments
+    newTag: local
+  - name: nurseconnect-trust
+    newTag: local
+  - name: nurseconnect-shifts
+    newTag: local
+  - name: nurseconnect-realtime
+    newTag: local
+  - name: nurseconnect-web
+    newTag: local
+
+# Publish gateway and web on the node ports that kind-config.yaml maps to
+# localhost:5000 and localhost:5173.
+patches:
+  - target:
+      kind: Service
+      name: gateway
+    patch: |-
+      - op: replace
+        path: /spec/type
+        value: NodePort
+      - op: add
+        path: /spec/ports/0/nodePort
+        value: 30500
+  - target:
+      kind: Service
+      name: web
+    patch: |-
+      - op: replace
+        path: /spec/type
+        value: NodePort
+      - op: add
+        path: /spec/ports/0/nodePort
+        value: 30173

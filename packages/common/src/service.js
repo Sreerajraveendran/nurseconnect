@@ -48,6 +48,12 @@ export function createServiceApp({
     }),
   );
 
+  // Kubernetes health check. Keep this before rate limiting so probes
+  // are never rejected because of API request limits.
+  app.get("/healthz", (_req, res) => {
+    res.status(200).json({ status: "ok", uptime: process.uptime() });
+  });
+
   // Routes that must see the exact bytes sent - e.g. a Stripe webhook, whose
   // signature covers the raw body - are mounted before the body parsers.
   if (rawBodyRoutes) app.use(rawBodyRoutes);
@@ -56,10 +62,6 @@ export function createServiceApp({
   app.use(express.urlencoded({ extended: true, limit: "1mb" }));
 
   if (apiLimiter) app.use(apiLimiter);
-
-  app.get("/healthz", (_req, res) => {
-    res.status(200).json({ status: "ok", uptime: process.uptime() });
-  });
 
   if (storage) app.use(UPLOAD_URL_PREFIX, storage.serve());
 
@@ -77,8 +79,12 @@ export function createServiceApp({
  */
 export async function connectMongo(mongoose, uri) {
   mongoose.set("strictQuery", true);
-  mongoose.connection.on("disconnected", () => logger.warn("MongoDB disconnected"));
-  mongoose.connection.on("reconnected", () => logger.info("MongoDB reconnected"));
+  mongoose.connection.on("disconnected", () =>
+    logger.warn("MongoDB disconnected"),
+  );
+  mongoose.connection.on("reconnected", () =>
+    logger.info("MongoDB reconnected"),
+  );
   await mongoose.connect(uri, { serverSelectionTimeoutMS: 10_000 });
   logger.info(`MongoDB connected (${mongoose.connection.name})`);
   return mongoose.connection;

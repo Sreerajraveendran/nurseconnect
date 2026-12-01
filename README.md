@@ -214,6 +214,48 @@ Every image runs as non-root (`node` or `nginx`), takes all configuration at
 runtime, and defines a health check. `docker compose ps` reports actual health, and
 each service drains in-flight requests on SIGTERM rather than being killed outright.
 
+## Running on Kubernetes (kind)
+
+The same stack runs on a local [kind](https://kind.sigs.k8s.io/) cluster named
+`nurseconnect`. kind runs the cluster in a single Docker container
+(`nurseconnect-control-plane`), so it can be paused and resumed with its data intact.
+It does **not** use Docker Desktop's built-in Kubernetes: turning that one off in
+Docker Desktop's settings deletes its cluster.
+
+Prerequisites: Docker Desktop and `kubectl`. kind v0.29.0 lives in `.tools\kind.exe`
+(kept out of Git):
+
+```powershell
+curl.exe -Lo .tools\kind.exe https://kind.sigs.k8s.io/dl/v0.29.0/kind-windows-amd64
+# sha256: 7ea3e9af902ddc4ed773704ab932175bfec8eafffff27c4cad6c2f397cd6e4ee
+```
+
+| Command | What it does |
+| --- | --- |
+| `.\scripts\k8s-up.ps1` | Create the cluster (first run: builds and loads the images) or resume it, then wait until every pod is ready. Stops docker compose first (same ports). |
+| `.\scripts\k8s-up.ps1 -Build` | Rebuild the images after a code change and restart the pods |
+| `.\scripts\k8s-stop.ps1` | Pause: stops the node container. Nothing is deleted |
+| `.\scripts\k8s-restore.ps1` | One-off: load the compose backups (`C:\Nurseconnect-backups`) into Mongo and the object store |
+| `.\scripts\k8s-down.ps1` | Delete the cluster **and all its data** (asks first) |
+| `.\scripts\k8s-up.ps1 -GitOps` | Also install Argo CD and let it deploy `deploy/k8s/overlays/local` from GitHub (`main`) |
+
+The browser uses the same URLs as with compose: web on http://localhost:5173, the
+gateway on http://localhost:5000 (published on 127.0.0.1 only, see
+[`deploy/k8s/kind-config.yaml`](deploy/k8s/kind-config.yaml)).
+
+- **Manifests:** Kustomize, [`deploy/k8s/base`](deploy/k8s/base) plus the
+  [`overlays/local`](deploy/k8s/overlays/local) overlay (image tag `local`, NodePorts).
+  The gateway uses [`nginx-k8s.conf`](deploy/k8s/base/apps/nginx-k8s.conf), a copy of
+  the compose config pointing at kube-dns. `deploy/k8s/base/data/init-users.js` is a
+  copy of `services/mongo/init-users.js`, so keep the two in step.
+- **Secrets** come from `.env`: `k8s-up.ps1` builds `nurseconnect-secrets` (including
+  each service's `MONGODB_*_URI` and `RABBITMQ_URL`) and `seaweedfs-s3-config`. After
+  editing `.env`, run `k8s-up.ps1` again and it restarts the pods.
+- **Images** are built locally and loaded into the node (`kind load`); nothing is
+  pulled from a registry, hence `imagePullPolicy: Never`.
+- **Seeding** works as with compose, through `kubectl exec`, e.g.
+  `kubectl -n nurseconnect exec deploy/identity -- env NODE_ENV=development npm run seed:demo`.
+
 ## Microservices
 
 The original monolith was split one service at a time; the app worked after

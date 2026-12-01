@@ -1,0 +1,35 @@
+# Argo CD Application: keeps namespace "nurseconnect" in sync with
+# deploy/k8s/overlays/local on GitHub. Installed by `scripts/k8s-up.ps1 -GitOps`.
+# Argo CD reads Git, not this folder: a manifest change reaches the cluster once
+# it is pushed to the branch below, not when it is saved locally.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: nurseconnect
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/Sreerajraveendran/nurseconnect.git
+    targetRevision: main
+    path: deploy/k8s/overlays/local
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: nurseconnect
+  syncPolicy:
+    automated:
+      prune: true # deleted from Git -> deleted from the cluster
+      selfHeal: true # changed by hand -> changed back to what Git says
+    syncOptions:
+      - RespectIgnoreDifferences=true
+    # Automated sync does not retry a failed sync of the same revision on its
+    # own; transient failures right after a Docker restart would otherwise stick.
+    retry:
+      limit: 5
+      backoff: { duration: 10s, factor: 2, maxDuration: 3m }
+  ignoreDifferences:
+    # k8s-up.ps1 restarts pods after loading rebuilt images (same "local" tag).
+    - group: apps
+      kind: Deployment
+      jqPathExpressions:
+        - '.spec.template.metadata.annotations."kubectl.kubernetes.io/restartedAt"'
