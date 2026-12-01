@@ -237,7 +237,19 @@ curl.exe -Lo .tools\kind.exe https://kind.sigs.k8s.io/dl/v0.29.0/kind-windows-am
 | `.\scripts\k8s-stop.ps1` | Pause: stops the node container. Nothing is deleted |
 | `.\scripts\k8s-restore.ps1` | One-off: load the compose backups (`C:\Nurseconnect-backups`) into Mongo and the object store |
 | `.\scripts\k8s-down.ps1` | Delete the cluster **and all its data** (asks first) |
-| `.\scripts\k8s-up.ps1 -GitOps` | Also install Argo CD and let it deploy `deploy/k8s/overlays/local` from GitHub (`main`) |
+| `.\scripts\k8s-up.ps1 -GitOps` | Install Argo CD (core) and let it deploy `deploy/k8s/overlays/local` from GitHub (`main`) |
+
+**GitOps with Argo CD.** `-GitOps` installs Argo CD's *core* mode only: the
+application controller, repo-server and Redis, without the web UI, login server
+or notifications. The full install does not fit in the Docker VM next to the app.
+From then on Git is the source of truth:
+
+- A manifest change reaches the cluster once it is **merged to `main`** (Argo CD
+  checks every ~3 minutes). Local edits and `kubectl edit` are undone by self-heal,
+  and `k8s-up.ps1` no longer applies local manifests.
+- Code changes still go through `k8s-up.ps1 -Build` (images are built locally, tag
+  `local`); Argo CD manages only the YAML.
+- Status: `kubectl -n argocd get application nurseconnect`.
 
 The browser uses the same URLs as with compose: web on http://localhost:5173, the
 gateway on http://localhost:5000 (published on 127.0.0.1 only, see

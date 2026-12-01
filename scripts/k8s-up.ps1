@@ -14,8 +14,10 @@
 .PARAMETER Build
   Rebuild and reload the images (after a code change). Pods are restarted.
 .PARAMETER GitOps
-  Also install Argo CD and hand the app to it (deploy/argocd/application.yaml).
-  Argo CD deploys from GitHub, so the manifests must be pushed first.
+  Install Argo CD (core: no web UI, to fit the Docker VM's memory) and hand the
+  app to it (deploy/argocd/application.yaml). Argo CD deploys from GitHub main,
+  so manifest changes must be merged there first. Once Argo CD manages the app,
+  later runs without -GitOps leave deploying to it.
 #>
 param([switch]$Build, [switch]$GitOps)
 
@@ -170,6 +172,59 @@ function Sync-Secrets {
     return ($previous -and $previous -ne $hash)
 }
 
+# Pulls with the host's Docker and loads into the node any image the node does
+# not have yet. Pulling inside the node is slower and, with several large
+# images at once on a busy node, fails or starves the Docker VM.
+function Import-Images([string[]]$images) {
+    $have = docker exec $node crictl images 2>$null | Out-String
+    $missing = @($images | Where-Object {
+        $name, $tag = $_ -split ':(?=[^:/]+$)'
+        $have -notmatch ("(?m)^(docker\.io/library/)?" + [regex]::Escape($name) + "\s+" + [regex]::Escape($tag) + "\s")
+    })
+    foreach ($img in $missing) {
+        Write-Host "-- pulling $img"
+        for ($try = 1; $try -le 3; $try++) {
+            docker pull -q $img | Out-Null
+            if ($LASTEXITCODE -eq 0) { break }
+            Write-Warning "pull failed (attempt $try of 3)"; Start-Sleep -Seconds 10
+        }
+        Check
+    }
+    if ($missing.Count) { & $kind load docker-image @missing --name $cluster; Check }
+}
+
+# Argo CD "core": only the parts that do GitOps (application controller,
+# repo-server, Redis). No web UI, login server or notifications: the Docker VM
+# (~3.5 GB) cannot hold the full install next to the app.
+function Install-ArgoCore {
+    Step "Installing Argo CD $argoVersion (core)"
+    $manifest = Join-Path $env:TEMP "argocd-core-$argoVersion.yaml"
+    if (-not (Test-Path $manifest)) {
+        Invoke-WebRequest "https://raw.githubusercontent.com/argoproj/argo-cd/$argoVersion/manifests/core-install.yaml" `
+            -OutFile $manifest -UseBasicParsing
+    }
+    # The full install (UI, Dex, notifications) does not fit: remove it if an
+    # earlier run put it here. Applications are re-created below.
+    Kc -n argocd get deployment argocd-server *> $null
+    if ($LASTEXITCODE -eq 0) {
+        Write-Host "Removing the full Argo CD install (replaced by core)."
+        Kc delete namespace argocd --wait=true --timeout=180s | Out-Null; Check
+    }
+    $images = @(Select-String $manifest -Pattern '^\s+image:\s*(\S+)' | ForEach-Object { $_.Matches[0].Groups[1].Value } | Sort-Object -Unique)
+    Import-Images $images
+
+    Kc get namespace argocd *> $null
+    if ($LASTEXITCODE -ne 0) { Kc create namespace argocd | Out-Null; Check }
+    # Server-side apply: Argo CD's CRDs are too large for client-side apply.
+    Kc apply -n argocd --server-side --force-conflicts -f $manifest | Out-Null; Check
+    # ApplicationSets generate many Applications from templates; there is one here.
+    Kc -n argocd scale deployment argocd-applicationset-controller --replicas=0 | Out-Null; Check
+    foreach ($d in "argocd-redis", "argocd-repo-server") {
+        Kc -n argocd rollout status deployment/$d --timeout=300s; Check
+    }
+    Kc -n argocd rollout status statefulset/argocd-application-controller --timeout=300s; Check
+}
+
 function Test-ImagesLoaded {
     $list = docker exec $node crictl images 2>$null | Out-String
     foreach ($img in ($services + "web")) {
@@ -221,6 +276,8 @@ Wait-ApiServer
 Repair-Kubelet
 Disable-LeaderElection
 Kc wait node --all --for=condition=Ready --timeout=180s; Check
+# kind starts two CoreDNS copies; on one node the second only costs memory.
+Kc -n kube-system scale deployment coredns --replicas=1 | Out-Null; Check
 
 # ---------------------------------------------------------------- images
 $reloaded = $false
@@ -251,20 +308,18 @@ if ($LASTEXITCODE -ne 0) { Kc create namespace $ns | Out-Null; Check }
 $secretsChanged = Sync-Secrets
 
 # ---------------------------------------------------------------- deploy
+Kc -n argocd get application nurseconnect *> $null
+$argoManaged = ($LASTEXITCODE -eq 0)
+
 if ($GitOps) {
-    Step "Installing Argo CD $argoVersion"
-    Kc get namespace argocd *> $null
-    if ($LASTEXITCODE -ne 0) { Kc create namespace argocd | Out-Null; Check }
-    # Server-side apply: Argo CD's CRDs are too large for client-side apply.
-    Kc apply -n argocd --server-side --force-conflicts `
-        -f "https://raw.githubusercontent.com/argoproj/argo-cd/$argoVersion/manifests/install.yaml" | Out-Null; Check
-    foreach ($d in "argocd-server", "argocd-repo-server", "argocd-redis") {
-        Kc -n argocd rollout status deployment/$d --timeout=300s; Check
-    }
-    Kc -n argocd rollout status statefulset/argocd-application-controller --timeout=300s; Check
-    Step "Handing NurseConnect to Argo CD (deploys deploy/k8s/overlays/local from GitHub)"
-    Kc apply -f (Join-Path $root "deploy\argocd\application.yaml"); Check
+    Install-ArgoCore
+    Step "Handing NurseConnect to Argo CD (deploys deploy/k8s/overlays/local from GitHub main)"
+    Kc apply -f (Join-Path $root "deploy\argocd\application.yaml") | Out-Null; Check
     Kc -n argocd wait application/nurseconnect --for=jsonpath='{.status.sync.status}'=Synced --timeout=300s; Check
+} elseif ($argoManaged) {
+    # Argo CD owns the manifests: applying local files here would fight its
+    # self-heal. Changes reach the cluster by merging them to main.
+    Step "Deploy: managed by Argo CD (from GitHub main); local manifests are not applied"
 } else {
     Step "Applying deploy/k8s/overlays/local"
     Kc apply -k $overlay | Out-Null; Check
@@ -289,6 +344,6 @@ Kc -n $ns get pods
 Write-Host "`nWeb:     http://localhost:5173" -ForegroundColor Green
 Write-Host "Gateway: http://localhost:5000/gateway/healthz" -ForegroundColor Green
 Write-Host "Pause:   .\scripts\k8s-stop.ps1   (keeps all data; this script resumes it)" -ForegroundColor Green
-if ($GitOps) {
-    Write-Host "Argo CD: kubectl --context $context -n argocd port-forward svc/argocd-server 8080:443  ->  https://localhost:8080 (user admin)" -ForegroundColor Green
+if ($GitOps -or $argoManaged) {
+    Write-Host "Argo CD: kubectl -n argocd get application nurseconnect   (sync and health status)" -ForegroundColor Green
 }

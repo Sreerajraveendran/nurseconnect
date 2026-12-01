@@ -25,5 +25,9 @@ data:
   OTP_TTL_MINUTES: "10"
   LOG_LEVEL: "info"
 
+  # Caps each Node.js service's heap so a slow leak ends in a restart of that
+  # one pod instead of the node running out of memory.
+  NODE_OPTIONS: "--max-old-space-size=128"
+
   IDENTITY_URL: "http://identity.nurseconnect.svc.cluster.local:5000"
   JOBS_URL: "http://jobs.nurseconnect.svc.cluster.local:5000"

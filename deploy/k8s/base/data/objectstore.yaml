@@ -53,6 +53,13 @@ spec:
             - -s3.port=8333
             - -s3.config=/etc/seaweedfs/s3.json
             - -master.volumeSizeLimitMB=1024
+          env:
+            # SeaweedFS is a Go program: a soft heap target makes the garbage
+            # collector return memory sooner instead of letting the heap grow.
+            - name: GOMEMLIMIT
+              value: "128MiB"
+            - name: GOGC
+              value: "50"
           ports:
             - name: s3
               containerPort: 8333

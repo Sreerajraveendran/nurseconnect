@@ -29,6 +29,10 @@ spec:
             - mongod
             - --auth
             - --bind_ip_all
+            # Without a cap the WiredTiger cache takes half of the memory Mongo
+            # sees and keeps growing. The whole dataset is a few MB, so 256 MB
+            # is plenty and keeps the node's memory steady.
+            - --wiredTigerCacheSizeGB=0.25
 
           ports:
             - name: mongodb
