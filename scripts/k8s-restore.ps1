@@ -1,7 +1,8 @@
 <#
 .SYNOPSIS
-  Restore the compose-era backups into the kind cluster (run once, after
-  scripts/k8s-up.ps1 has the stack running).
+  Restore backups into the kind cluster (after scripts/k8s-up.ps1 has the stack
+  running): the compose-era backups, or a backup of the cluster itself in the
+  same format. If Argo CD manages the app, its auto-sync is paused meanwhile.
 
   - MongoDB: mongorestore of <db>.archive.gz (portal, nc_jobs, nc_trust,
     nc_payments, nc_shifts) with --drop, as the root user. The per-service
@@ -35,6 +36,18 @@ foreach ($f in @($dbs | ForEach-Object { "$_.archive.gz" }) + "object-data.tar.g
 if (-not $Force) {
     $answer = Read-Host "Replace the cluster's Mongo and object-store data with the backups in $BackupDir? (yes/no)"
     if ($answer -ne "yes") { "Cancelled."; exit 1 }
+}
+
+# With Argo CD managing the app, self-heal would scale the object store back up
+# while its data is being replaced. Pause automated sync for the restore; the
+# finally block below turns it back on.
+$argoPaused = $false
+kubectl --context $context -n argocd get application nurseconnect *> $null
+if ($LASTEXITCODE -eq 0) {
+    Step "Pausing Argo CD auto-sync during the restore"
+    kubectl --context $context -n argocd patch application nurseconnect --type merge `
+        -p '{\"spec\":{\"syncPolicy\":{\"automated\":null}}}' | Out-Null; Check
+    $argoPaused = $true
 }
 
 # kubectl cp reads "C:\..." as pod "C"; copy with paths relative to the folder.
@@ -101,6 +114,12 @@ spec:
     kubectl --context $context -n $ns rollout status statefulset/objectstore --timeout=300s; Check
 } finally {
     Pop-Location
+    if ($argoPaused) {
+        Step "Resuming Argo CD auto-sync"
+        # Re-applying the Application restores its syncPolicy (prune, self-heal, retry).
+        kubectl --context $context apply -f (Join-Path $PSScriptRoot "..\deploy\argocd\application.yaml") | Out-Null
+        if ($LASTEXITCODE -ne 0) { Write-Warning "Could not resume auto-sync: run kubectl apply -f deploy\argocd\application.yaml" }
+    }
 }
 
 Step "Restarting the app pods"
