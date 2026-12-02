@@ -1,0 +1,20 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: monitoring
+  labels:
+    # Everything here runs as non-root without privileges, so the strictest
+    # Pod Security level is enforced.
+    pod-security.kubernetes.io/enforce: restricted
+---
+# Monitoring is the first thing to go when memory runs short: the kubelet
+# evicts lower-priority pods first (deploy/k8s/kind-config.yaml sets the
+# threshold), so the app and Argo CD keep running.
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  name: nurseconnect-monitoring
+value: -100
+preemptionPolicy: Never
+globalDefault: false
+description: Monitoring pods; evicted before the app when the node runs low on memory.

@@ -1,0 +1,25 @@
+# Argo CD Application: keeps monitoring in sync with deploy/k8s/monitoring on
+# GitHub main. Installed by `scripts/k8s-up.ps1 -Monitoring`; removed with
+# `-NoMonitoring` (the finalizer deletes everything it deployed).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: nurseconnect-monitoring
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: monitoring # deploy/argocd/monitoring-project.yaml
+  source:
+    repoURL: https://github.com/Sreerajraveendran/nurseconnect.git
+    targetRevision: main
+    path: deploy/k8s/monitoring
+  destination:
+    server: https://kubernetes.default.svc
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    retry:
+      limit: 5
+      backoff: { duration: 10s, factor: 2, maxDuration: 3m }

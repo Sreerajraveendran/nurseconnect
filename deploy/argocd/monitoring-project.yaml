@@ -1,0 +1,30 @@
+# Argo CD project for monitoring, separate from "nurseconnect": monitoring
+# needs a few cluster-wide objects (a read-only ClusterRole for the kubelet
+# metrics, a PriorityClass) that the app's project deliberately does not allow.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: monitoring
+  namespace: argocd
+spec:
+  description: Prometheus and Grafana for NurseConnect
+  sourceRepos:
+    - https://github.com/Sreerajraveendran/nurseconnect.git
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: monitoring
+    # kube-state-metrics' read-only Role lives in the app's namespace.
+    - server: https://kubernetes.default.svc
+      namespace: nurseconnect
+  clusterResourceWhitelist:
+    - { group: "", kind: Namespace }
+    - { group: scheduling.k8s.io, kind: PriorityClass }
+    - { group: rbac.authorization.k8s.io, kind: ClusterRole }
+    - { group: rbac.authorization.k8s.io, kind: ClusterRoleBinding }
+  namespaceResourceWhitelist:
+    - { group: "", kind: ConfigMap }
+    - { group: "", kind: Service }
+    - { group: "", kind: ServiceAccount }
+    - { group: apps, kind: Deployment }
+    - { group: rbac.authorization.k8s.io, kind: Role }
+    - { group: rbac.authorization.k8s.io, kind: RoleBinding }

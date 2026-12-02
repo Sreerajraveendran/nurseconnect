@@ -14,6 +14,24 @@ spec:
         app: shifts
     spec:
       terminationGracePeriodSeconds: 20
+      # Wait for the data stores before starting. Without this every service
+      # crash-loops 5-6 times during a cold start (it exits when Mongo or
+      # RabbitMQ is not up yet), and those restarts overload the node.
+      initContainers:
+        - name: wait-for-deps
+          image: busybox:1.37.0
+          command:
+            - sh
+            - -c
+            - for d in mongo:27017 rabbitmq:5672; do until nc -z -w 2 "${d%:*}" "${d#*:}"; do echo "waiting for $d"; sleep 3; done; done
+          resources:
+            requests: { cpu: 5m, memory: 8Mi }
+            limits: { cpu: 50m, memory: 16Mi }
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65534
+            allowPrivilegeEscalation: false
+            capabilities: { drop: [ALL] }
       containers:
         - name: shifts
           image: nurseconnect-shifts

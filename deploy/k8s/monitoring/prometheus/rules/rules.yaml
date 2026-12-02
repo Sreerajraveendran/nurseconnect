@@ -1,0 +1,86 @@
+# Alert rules (checked with `promtool check rules`). Each alert says what is
+# wrong (summary) and where to look first (runbook). Firing alerts show on the
+# Grafana dashboard ("Firing alerts") and in Prometheus.
+#
+# `for:` is how long a condition must hold before the alert fires: long enough
+# that a cold start of the cluster (services retry until Mongo and RabbitMQ are
+# up) does not set everything off.
+groups:
+  - name: nurseconnect
+    rules:
+      - alert: ServiceDown
+        expr: probe_success{job="blackbox"} == 0
+        for: 2m
+        labels: { severity: critical }
+        annotations:
+          summary: "{{ $labels.service }} is not answering its health check"
+          runbook: "kubectl -n nurseconnect get pods -l app={{ $labels.service }}; kubectl -n nurseconnect logs deploy/{{ $labels.service }} --tail=50"
+
+      - alert: DataStoreDown
+        expr: kube_statefulset_status_replicas_ready{namespace="nurseconnect"} < 1
+        for: 1m
+        labels: { severity: critical }
+        annotations:
+          summary: "{{ $labels.statefulset }} has no Ready pod"
+          runbook: "kubectl -n nurseconnect describe pod {{ $labels.statefulset }}-0: the Events and the last state say why."
+
+      - alert: PodCrashLooping
+        expr: increase(kube_pod_container_status_restarts_total{namespace="nurseconnect"}[15m]) > 3
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ $labels.pod }} restarted {{ $value | humanize }} times in 15 minutes"
+          runbook: "kubectl -n nurseconnect logs {{ $labels.pod }} --previous: the output of the crashed run."
+
+      - alert: ContainerOOMKilled
+        expr: |
+          kube_pod_container_status_last_terminated_reason{namespace="nurseconnect", reason="OOMKilled"} == 1
+            and on (namespace, pod, container)
+          increase(kube_pod_container_status_restarts_total{namespace="nurseconnect"}[15m]) > 0
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ $labels.container }} in {{ $labels.pod }} was killed for using more memory than its limit"
+          runbook: "Compare its memory on the dashboard with its limit in deploy/k8s/base; raise the limit or find the leak."
+
+      - alert: ContainerMemoryNearLimit
+        expr: |
+          max by (namespace, pod, container) (container_memory_working_set_bytes{namespace="nurseconnect", container!=""})
+            / max by (namespace, pod, container) (container_spec_memory_limit_bytes{namespace="nurseconnect", container!=""} > 0)
+          > 0.9
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ $labels.container }} in {{ $labels.pod }} uses {{ $value | humanizePercentage }} of its memory limit"
+          runbook: "It will be OOM-killed at 100%. Check the dashboard's memory panel for steady growth (a leak) vs a spike."
+
+      - alert: ImagePullFailing
+        expr: |
+          max by (namespace, pod, container) (
+            kube_pod_container_status_waiting_reason{namespace="nurseconnect", reason=~"ErrImagePull|ImagePullBackOff"}
+          ) > 0
+        for: 2m
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ $labels.pod }} can't pull its container image"
+          runbook: "kubectl -n nurseconnect describe pod {{ $labels.pod }}: the Events say which image and why (tag missing on GHCR? package private?)."
+
+      - alert: RolloutStuck
+        expr: |
+          kube_deployment_spec_replicas{namespace="nurseconnect"}
+            != kube_deployment_status_replicas_updated{namespace="nurseconnect"}
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "Deployment {{ $labels.deployment }} has not finished rolling out"
+          runbook: "kubectl -n nurseconnect rollout status deployment/{{ $labels.deployment }}; check the Argo CD app for the revision it is syncing."
+
+      # The Docker VM is small (~3.5 GB). Below ~400 MB free it starts swapping
+      # and everything slows down; the kubelet evicts pods at 300 MB.
+      - alert: NodeMemoryLow
+        expr: |
+          max(machine_memory_bytes) - max(container_memory_working_set_bytes{id="/"}) < 400 * 1024 * 1024
+        for: 2m
+        labels: { severity: warning }
+        annotations:
+          summary: "Only {{ $value | humanize1024 }}B of memory left on the node"
+          runbook: "See 'Memory by namespace' on the dashboard. Pause with scripts\\k8s-stop.ps1, or turn monitoring off with k8s-up.ps1 -NoMonitoring."
