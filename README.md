@@ -237,11 +237,18 @@ curl.exe -Lo .tools\kind.exe https://kind.sigs.k8s.io/dl/v0.29.0/kind-windows-am
 | `.\scripts\k8s-stop.ps1` | Pause: stops the node container. Nothing is deleted |
 | `.\scripts\k8s-restore.ps1` | One-off: load the compose backups (`C:\Nurseconnect-backups`) into Mongo and the object store |
 | `.\scripts\k8s-down.ps1` | Delete the cluster **and all its data** (asks first) |
-| `.\scripts\k8s-up.ps1 -GitOps` | Install Argo CD (core) and let it deploy `deploy/k8s/overlays/local` from GitHub (`main`) |
+| `.\scripts\k8s-up.ps1 -GitOps` | Install Argo CD and let it deploy `deploy/k8s/overlays/gitops` from GitHub (`main`) |
 
-**GitOps with Argo CD.** `-GitOps` installs Argo CD's *core* mode only: the
-application controller, repo-server and Redis, without the web UI, login server
-or notifications. The full install does not fit in the Docker VM next to the app.
+**GitOps with Argo CD.** `-GitOps` installs Argo CD from
+[`deploy/argocd/install`](deploy/argocd/install), set up like MiniCloud's: the
+web UI on plain HTTP, with Dex (SSO), notifications and ApplicationSets turned
+off to save memory.
+
+- UI: **http://argocd.localhost:8091**, user `admin`. Password:
+  `$pw = kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}'; [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($pw))`
+- `argocd-server` is a NodePort that kind maps to 127.0.0.1:8091. Browsers resolve
+  every `*.localhost` name to this machine, so no Ingress controller is needed.
+
 From then on Git is the source of truth:
 
 - A manifest change reaches the cluster once it is **merged to `main`** (Argo CD

@@ -14,7 +14,8 @@
 .PARAMETER Build
   Rebuild and reload the images (after a code change). Pods are restarted.
 .PARAMETER GitOps
-  Install Argo CD (core: no web UI, to fit the Docker VM's memory) and hand the
+  Install Argo CD with its web UI (deploy/argocd/install, trimmed as in MiniCloud;
+  http://argocd.localhost:8091, user admin) and hand the
   app to it (deploy/argocd/application.yaml): it deploys deploy/k8s/overlays/gitops
   from GitHub main, with the images GitHub Actions builds and pushes to GHCR.
   Once Argo CD manages the app, later runs without -GitOps leave deploying to it
@@ -191,36 +192,48 @@ function Import-Images([string[]]$images) {
         }
         Check
     }
-    if ($missing.Count) { & $kind load docker-image @missing --name $cluster; Check }
+    # One at a time: importing several large images at once saturated the node
+    # (load average ~30 on 6 CPUs) and made DNS and the API time out.
+    foreach ($img in $missing) {
+        Write-Host "-- loading $img into the node"
+        & $kind load docker-image $img --name $cluster *> $null
+        if ($LASTEXITCODE -ne 0) {
+            # kind cannot import multi-platform images from Docker Desktop's
+            # image store ("content digest ... not found"). Let the node pull
+            # that image itself, still one at a time.
+            Write-Host "   kind load failed (multi-platform image); pulling it inside the node instead"
+            docker exec $node crictl pull $img | Out-Null; Check
+        }
+    }
 }
 
-# Argo CD "core": only the parts that do GitOps (application controller,
-# repo-server, Redis). No web UI, login server or notifications: the Docker VM
-# (~3.5 GB) cannot hold the full install next to the app.
-function Install-ArgoCore {
-    Step "Installing Argo CD $argoVersion (core)"
-    $manifest = Join-Path $env:TEMP "argocd-core-$argoVersion.yaml"
-    if (-not (Test-Path $manifest)) {
-        Invoke-WebRequest "https://raw.githubusercontent.com/argoproj/argo-cd/$argoVersion/manifests/core-install.yaml" `
-            -OutFile $manifest -UseBasicParsing
-    }
-    # The full install (UI, Dex, notifications) does not fit: remove it if an
-    # earlier run put it here. Applications are re-created below.
-    Kc -n argocd get deployment argocd-server *> $null
-    if ($LASTEXITCODE -eq 0) {
-        Write-Host "Removing the full Argo CD install (replaced by core)."
-        Kc delete namespace argocd --wait=true --timeout=180s | Out-Null; Check
-    }
-    $images = @(Select-String $manifest -Pattern '^\s+image:\s*(\S+)' | ForEach-Object { $_.Matches[0].Groups[1].Value } | Sort-Object -Unique)
-    Import-Images $images
+# The images of the app version that Git main deploys (the tag CI wrote into
+# overlays/gitops), so the first sync does not pull them inside the node.
+function Get-GitOpsImages {
+    git -C $root fetch -q origin main 2>$null
+    $text = git -C $root show origin/main:deploy/k8s/overlays/gitops/kustomization.yaml 2>$null | Out-String
+    if (-not $text) { return @() }
+    $names = [regex]::Matches($text, '(?m)^\s+newName:\s*(\S+)') | ForEach-Object { $_.Groups[1].Value }
+    $tags = [regex]::Matches($text, '(?m)^\s+newTag:\s*"?([^"\s]+)') | ForEach-Object { $_.Groups[1].Value }
+    if ($tags -contains "pending-first-ci-build") { return @() }
+    $images = @()
+    for ($i = 0; $i -lt $names.Count; $i++) { $images += "$($names[$i]):$($tags[$i])" }
+    return $images
+}
 
-    Kc get namespace argocd *> $null
-    if ($LASTEXITCODE -ne 0) { Kc create namespace argocd | Out-Null; Check }
+# Argo CD as in MiniCloud: the full install with its web UI, trimmed (no Dex,
+# notifications or ApplicationSets) - see deploy/argocd/install.
+function Install-ArgoCD {
+    Step "Installing Argo CD $argoVersion (web UI on http://argocd.localhost:8091)"
+    $rendered = Kc kustomize (Join-Path $root "deploy\argocd\install") | Out-String
+    if ($LASTEXITCODE -ne 0 -or -not $rendered) { throw "could not render deploy/argocd/install" }
+    # Dex is scaled to 0, so its image is not needed.
+    $images = @([regex]::Matches($rendered, '(?m)^\s+image:\s*(\S+)') | ForEach-Object { $_.Groups[1].Value } |
+        Sort-Object -Unique | Where-Object { $_ -notmatch '/dex:' })
+    Import-Images $images
     # Server-side apply: Argo CD's CRDs are too large for client-side apply.
-    Kc apply -n argocd --server-side --force-conflicts -f $manifest | Out-Null; Check
-    # ApplicationSets generate many Applications from templates; there is one here.
-    Kc -n argocd scale deployment argocd-applicationset-controller --replicas=0 | Out-Null; Check
-    foreach ($d in "argocd-redis", "argocd-repo-server") {
+    $rendered | kubectl --context $context apply --server-side --force-conflicts -f - | Out-Null; Check
+    foreach ($d in "argocd-redis", "argocd-repo-server", "argocd-server") {
         Kc -n argocd rollout status deployment/$d --timeout=300s; Check
     }
     Kc -n argocd rollout status statefulset/argocd-application-controller --timeout=300s; Check
@@ -286,7 +299,7 @@ Kc -n kube-system scale deployment coredns --replicas=2 | Out-Null; Check
 # images come from GHCR (built by CI), so local builds are not used.
 $argoPath = Kc -n argocd get application nurseconnect -o "jsonpath={.spec.source.path}" 2>$null
 $argoManaged = ($LASTEXITCODE -eq 0 -and $argoPath)
-$ciImages = ($argoManaged -and $argoPath -match "overlays/gitops")
+$ciImages = ($GitOps -or ($argoManaged -and $argoPath -match "overlays/gitops"))
 
 # ---------------------------------------------------------------- images
 $reloaded = $false
@@ -294,6 +307,10 @@ if ($ciImages) {
     if ($Build) {
         Write-Warning ("Images come from CI now (GitHub Actions -> GHCR -> Argo CD): push your code to main " +
             "instead of -Build. Local images are only used with deploy/k8s/overlays/local.")
+    }
+    if ($GitOps -or $created) {
+        Step "Loading the app images Git main deploys (from GHCR)"
+        Import-Images (Get-GitOpsImages)
     }
 } elseif ($Build -or $created -or -not (Test-ImagesLoaded)) {
     Step "Building images"
@@ -323,7 +340,7 @@ $secretsChanged = Sync-Secrets
 
 # ---------------------------------------------------------------- deploy
 if ($GitOps) {
-    Install-ArgoCore
+    Install-ArgoCD
     Step "Handing NurseConnect to Argo CD (deploys deploy/k8s/overlays/gitops from GitHub main)"
     Kc apply -f (Join-Path $root "deploy\argocd\project.yaml") | Out-Null; Check
     Kc apply -f (Join-Path $root "deploy\argocd\application.yaml") | Out-Null; Check
@@ -357,5 +374,7 @@ Write-Host "`nWeb:     http://localhost:5173" -ForegroundColor Green
 Write-Host "Gateway: http://localhost:5000/gateway/healthz" -ForegroundColor Green
 Write-Host "Pause:   .\scripts\k8s-stop.ps1   (keeps all data; this script resumes it)" -ForegroundColor Green
 if ($GitOps -or $argoManaged) {
-    Write-Host "Argo CD: kubectl -n argocd get application nurseconnect   (sync and health status)" -ForegroundColor Green
+    Write-Host "Argo CD: http://argocd.localhost:8091   (user: admin)" -ForegroundColor Green
+    Write-Host "Argo CD password (not printed, so it stays out of logs):"
+    Write-Host '  $pw = kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath=''{.data.password}''; [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($pw))'
 }

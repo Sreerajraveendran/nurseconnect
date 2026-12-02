@@ -7,7 +7,10 @@
 # VITE_BASE_URL, CORS_ORIGINS and the Stripe return URLs stay unchanged:
 #   http://localhost:5173  web      (Service web,     NodePort 30173)
 #   http://localhost:5000  gateway  (Service gateway, NodePort 30500)
-# Published on 127.0.0.1 only, not on the LAN.
+# and Argo CD's UI (deploy/argocd/install):
+#   http://argocd.localhost:8091  (Service argocd/argocd-server, NodePort 30080)
+# Published on 127.0.0.1 only, not on the LAN. Port mappings can only be set
+# when the cluster is created.
 kind: Cluster
 apiVersion: kind.x-k8s.io/v1alpha4
 name: nurseconnect
@@ -20,5 +23,9 @@ nodes:
         protocol: TCP
       - containerPort: 30173
         hostPort: 5173
+        listenAddress: "127.0.0.1"
+        protocol: TCP
+      - containerPort: 30080
+        hostPort: 8091
         listenAddress: "127.0.0.1"
         protocol: TCP
