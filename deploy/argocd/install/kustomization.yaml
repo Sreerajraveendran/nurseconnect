@@ -1,10 +1,11 @@
-# Argo CD v3.6.2 with its web UI, as in MiniCloud, trimmed to fit the Docker VM
-# next to the app. Applied by `scripts/k8s-up.ps1 -GitOps` (server-side: the
-# CRDs are too large for client-side apply).
+# Argo CD v3.6.2, "core" mode: only the parts that do GitOps (application
+# controller, repo-server, Redis). Applied by `scripts/k8s-up.ps1 -GitOps`
+# (server-side: the CRDs are too large for client-side apply).
 #
-# UI: http://argocd.localhost:8091 (user admin). argocd-server is a NodePort that
-# deploy/k8s/kind-config.yaml maps to 127.0.0.1:8091; browsers resolve every
-# *.localhost name to this machine, so no Ingress controller is needed.
+# No web UI in the cluster: the full install (UI server) next to the app
+# repeatedly locked up the ~3.5 GB Docker VM. The same UI runs on Windows on
+# demand with scripts/argocd-ui.ps1 (http://argocd.localhost:8091), using
+# your kubectl access and Windows memory only while it is open.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 
@@ -12,11 +13,9 @@ namespace: argocd
 
 resources:
   - namespace.yaml
-  - https://raw.githubusercontent.com/argoproj/argo-cd/v3.6.2/manifests/install.yaml
+  - https://raw.githubusercontent.com/argoproj/argo-cd/v3.6.2/manifests/core-install.yaml
 
 patches:
-  # server.insecure: plain HTTP, the UI is only published on 127.0.0.1 (real
-  # setups terminate TLS).
   # Timeouts: the first clone of the repository is ~35 MB (large images in
   # Frontend/src/assets) and inside the node runs at a few hundred KB/s. With
   # the 60 s defaults it was cut off every time and the app never synced.
@@ -27,37 +26,17 @@ patches:
       metadata:
         name: argocd-cmd-params-cm
       data:
-        server.insecure: "true"
         controller.repo.server.timeout.seconds: "300"
-        server.repo.server.timeout.seconds: "300"
         reposerver.git.request.timeout: "300s"
   - target: { kind: Deployment, name: argocd-repo-server }
     patch: |-
       - op: add
         path: /spec/template/spec/containers/0/env/-
         value: { name: ARGOCD_EXEC_TIMEOUT, value: "300s" }
-  # Not used here (no SSO, notifications or ApplicationSets): off to save RAM.
-  - target: { kind: Deployment, name: argocd-dex-server }
-    patch: |-
-      - op: add
-        path: /spec/replicas
-        value: 0
-  - target: { kind: Deployment, name: argocd-notifications-controller }
-    patch: |-
-      - op: add
-        path: /spec/replicas
-        value: 0
+  # ApplicationSets generate many Applications from templates; there are two
+  # hand-written ones here. Off to save memory.
   - target: { kind: Deployment, name: argocd-applicationset-controller }
     patch: |-
       - op: add
         path: /spec/replicas
         value: 0
-  # The UI on node port 30080 (port 0 is "http", 80 -> 8080).
-  - target: { kind: Service, name: argocd-server }
-    patch: |-
-      - op: replace
-        path: /spec/type
-        value: NodePort
-      - op: add
-        path: /spec/ports/0/nodePort
-        value: 30080

@@ -257,14 +257,17 @@ blackbox-exporter and Grafana as plain manifests, ~280 MB.
   kubelet evicts them before the app (see `kind-config.yaml`).
 
 **GitOps with Argo CD.** `-GitOps` installs Argo CD from
-[`deploy/argocd/install`](deploy/argocd/install), set up like MiniCloud's: the
-web UI on plain HTTP, with Dex (SSO), notifications and ApplicationSets turned
-off to save memory.
+[`deploy/argocd/install`](deploy/argocd/install) in **core mode**: only the
+application controller, repo-server and Redis run in the cluster. The UI server,
+Dex (SSO), notifications and ApplicationSets are left out, because the full
+install next to the app did not fit in the Docker VM.
 
-- UI: **http://argocd.localhost:8091**, user `admin`. Password:
-  `$pw = kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}'; [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($pw))`
-- `argocd-server` is a NodePort that kind maps to 127.0.0.1:8091. Browsers resolve
-  every `*.localhost` name to this machine, so no Ingress controller is needed.
+- UI on demand: **`.\scripts\argocd-ui.ps1`**, then open **http://argocd.localhost:8091**.
+  It runs Argo CD's UI on Windows (`argocd admin dashboard`) using your kubectl
+  access, so there is no login. It uses Windows memory only while it runs; stop it with Ctrl+C.
+- It needs `.tools\argocd.exe` (v3.6.2, kept out of Git). If that file is missing, the
+  script prints the commands to download it and check its checksum.
+- Browsers resolve every `*.localhost` name to this machine, so no Ingress controller is needed.
 
 From then on Git is the source of truth:
 
