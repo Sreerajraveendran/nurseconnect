@@ -14,8 +14,8 @@
 .PARAMETER Build
   Rebuild and reload the images (after a code change). Pods are restarted.
 .PARAMETER GitOps
-  Install Argo CD with its web UI (deploy/argocd/install, trimmed as in MiniCloud;
-  http://argocd.localhost:8091, user admin) and hand the
+  Install Argo CD in core mode (deploy/argocd/install; its UI runs on Windows on
+  demand with scripts/argocd-ui.ps1) and hand the
   app to it (deploy/argocd/application.yaml): it deploys deploy/k8s/overlays/gitops
   from GitHub main, with the images GitHub Actions builds and pushes to GHCR.
   Once Argo CD manages the app, later runs without -GitOps leave deploying to it
@@ -228,19 +228,21 @@ function Get-GitOpsImages {
     return $images
 }
 
-# Argo CD as in MiniCloud: the full install with its web UI, trimmed (no Dex,
-# notifications or ApplicationSets) - see deploy/argocd/install.
+# Argo CD core (no UI server in the cluster) - see deploy/argocd/install.
 function Install-ArgoCD {
-    Step "Installing Argo CD $argoVersion (web UI on http://argocd.localhost:8091)"
+    Step "Installing Argo CD $argoVersion (core; UI on demand: scripts\argocd-ui.ps1)"
     $rendered = Kc kustomize (Join-Path $root "deploy\argocd\install") | Out-String
     if ($LASTEXITCODE -ne 0 -or -not $rendered) { throw "could not render deploy/argocd/install" }
-    # Dex is scaled to 0, so its image is not needed.
-    $images = @([regex]::Matches($rendered, '(?m)^\s+image:\s*(\S+)') | ForEach-Object { $_.Groups[1].Value } |
-        Sort-Object -Unique | Where-Object { $_ -notmatch '/dex:' })
+    # A full install left by an earlier run (UI server, Dex, notifications)
+    # would keep running next to core: remove its extra parts.
+    foreach ($d in "argocd-server", "argocd-dex-server", "argocd-notifications-controller") {
+        Kc -n argocd delete deployment $d --ignore-not-found | Out-Null
+    }
+    $images = @([regex]::Matches($rendered, '(?m)^\s+image:\s*(\S+)') | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)
     Import-Images $images
     # Server-side apply: Argo CD's CRDs are too large for client-side apply.
     $rendered | kubectl --context $context apply --server-side --force-conflicts -f - | Out-Null; Check
-    foreach ($d in "argocd-redis", "argocd-repo-server", "argocd-server") {
+    foreach ($d in "argocd-redis", "argocd-repo-server") {
         Kc -n argocd rollout status deployment/$d --timeout=300s; Check
     }
     Kc -n argocd rollout status statefulset/argocd-application-controller --timeout=300s; Check
@@ -430,9 +432,7 @@ Write-Host "`nWeb:     http://localhost:5173" -ForegroundColor Green
 Write-Host "Gateway: http://localhost:5000/gateway/healthz" -ForegroundColor Green
 Write-Host "Pause:   .\scripts\k8s-stop.ps1   (keeps all data; this script resumes it)" -ForegroundColor Green
 if ($GitOps -or $argoManaged) {
-    Write-Host "Argo CD: http://argocd.localhost:8091   (user: admin)" -ForegroundColor Green
-    Write-Host "Argo CD password (not printed, so it stays out of logs):"
-    Write-Host '  $pw = kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath=''{.data.password}''; [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($pw))'
+    Write-Host "Argo CD: kubectl -n argocd get applications   (UI on demand: .\scripts\argocd-ui.ps1 -> http://argocd.localhost:8091)" -ForegroundColor Green
 }
 if ($monitoringOn) {
     Write-Host "Grafana: http://grafana.localhost:8092   (view without login; admin password: GRAFANA_ADMIN_PASSWORD in .env)" -ForegroundColor Green

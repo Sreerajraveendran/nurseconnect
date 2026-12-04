@@ -7,9 +7,10 @@
 # VITE_BASE_URL, CORS_ORIGINS and the Stripe return URLs stay unchanged:
 #   http://localhost:5173  web      (Service web,     NodePort 30173)
 #   http://localhost:5000  gateway  (Service gateway, NodePort 30500)
-# and the tools:
-#   http://argocd.localhost:8091   Argo CD  (argocd/argocd-server,  NodePort 30080)
-#   http://grafana.localhost:8092  Grafana  (monitoring/grafana,    NodePort 30092)
+# and Grafana, when monitoring is on (k8s-up.ps1 -Monitoring):
+#   http://grafana.localhost:8092  (monitoring/grafana, NodePort 30092)
+# Argo CD's UI is not in the cluster: scripts/argocd-ui.ps1 runs it on Windows
+# at http://argocd.localhost:8091, so that port is deliberately not mapped here.
 # Published on 127.0.0.1 only, not on the LAN. Port mappings and the kubelet
 # settings below can only be set when the cluster is created.
 kind: Cluster
@@ -37,10 +38,6 @@ nodes:
         protocol: TCP
       - containerPort: 30173
         hostPort: 5173
-        listenAddress: "127.0.0.1"
-        protocol: TCP
-      - containerPort: 30080
-        hostPort: 8091
         listenAddress: "127.0.0.1"
         protocol: TCP
       - containerPort: 30092
