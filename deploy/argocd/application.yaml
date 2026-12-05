@@ -34,3 +34,8 @@ spec:
       kind: Deployment
       jqPathExpressions:
         - '.spec.template.metadata.annotations."kubectl.kubernetes.io/restartedAt"'
+    # The HPAs (deploy/k8s/base/apps/autoscaling.yaml) own the replica count of
+    # gateway, identity and jobs: never "correct" it back to Git.
+    - { group: apps, kind: Deployment, name: gateway, jsonPointers: [/spec/replicas] }
+    - { group: apps, kind: Deployment, name: identity, jsonPointers: [/spec/replicas] }
+    - { group: apps, kind: Deployment, name: jobs, jsonPointers: [/spec/replicas] }

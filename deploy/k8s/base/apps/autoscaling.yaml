@@ -1,0 +1,69 @@
+# Horizontal Pod Autoscalers: more copies of the busiest stateless services
+# under load, back to one when it is quiet. Needs metrics-server (kind does not
+# ship it: scripts/k8s-up.ps1 installs deploy/k8s/addons/metrics-server).
+#
+# Only the gateway, identity (logins, profiles, uploads) and jobs (the public
+# job list) scale, to at most 3 copies each: every extra Node.js pod costs
+# ~100 MB and the whole cluster has a ~3.5 GB VM. payments, shifts, trust and
+# realtime stay at one copy.
+#
+# These Deployments have no `replicas:` in Git, so the HPA owns the count and
+# Argo CD does not reset it (see also ignoreDifferences in
+# deploy/argocd/application.yaml). Prove it with scripts/load-test.ps1.
+#
+# Target: average CPU at 60% of each pod's request (identity/jobs 100m, gateway
+# 50m). Scale-down waits 2 minutes of low load (default 5) so a test run shows
+# the way back to one copy; scale-up reacts within ~30 s.
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: gateway
+  namespace: nurseconnect
+spec:
+  scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: gateway }
+  minReplicas: 1
+  maxReplicas: 3
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target: { type: Utilization, averageUtilization: 60 }
+  behavior:
+    scaleDown:
+      stabilizationWindowSeconds: 120
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: identity
+  namespace: nurseconnect
+spec:
+  scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: identity }
+  minReplicas: 1
+  maxReplicas: 3
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target: { type: Utilization, averageUtilization: 60 }
+  behavior:
+    scaleDown:
+      stabilizationWindowSeconds: 120
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: jobs
+  namespace: nurseconnect
+spec:
+  scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: jobs }
+  minReplicas: 1
+  maxReplicas: 3
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target: { type: Utilization, averageUtilization: 60 }
+  behavior:
+    scaleDown:
+      stabilizationWindowSeconds: 120

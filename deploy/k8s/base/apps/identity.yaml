@@ -4,7 +4,6 @@ metadata:
   name: identity
   namespace: nurseconnect
 spec:
-  replicas: 1
   selector:
     matchLabels:
       app: identity

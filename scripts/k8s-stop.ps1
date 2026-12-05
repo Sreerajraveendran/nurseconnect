@@ -9,6 +9,8 @@
   this one.
 #>
 $ErrorActionPreference = "Continue"
+# Never leave the API published while the backend is going down.
+try { & (Join-Path $PSScriptRoot "public-down.ps1") -Quiet } catch { Write-Warning $_ }
 $node = "nurseconnect-control-plane"
 $state = docker inspect -f "{{.State.Running}}" $node 2>$null
 if ($LASTEXITCODE -ne 0) { "Cluster 'nurseconnect' does not exist. Create it with scripts\k8s-up.ps1."; exit 1 }

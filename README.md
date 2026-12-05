@@ -238,23 +238,8 @@ curl.exe -Lo .tools\kind.exe https://kind.sigs.k8s.io/dl/v0.29.0/kind-windows-am
 | `.\scripts\k8s-restore.ps1 -BackupDir <folder>` | Load backups into Mongo and the object store: compose-era dumps, or raw volume copies of an earlier cluster |
 | `.\scripts\k8s-down.ps1` | Delete the cluster **and all its data** (asks first) |
 | `.\scripts\k8s-up.ps1 -GitOps` | Install Argo CD and let it deploy `deploy/k8s/overlays/gitops` from GitHub (`main`) |
-| `.\scripts\k8s-up.ps1 -Monitoring` / `-NoMonitoring` | Turn Prometheus and Grafana on (stays on) or off |
-
-**Monitoring.** `-Monitoring` has Argo CD deploy
-[`deploy/k8s/monitoring`](deploy/k8s/monitoring): Prometheus, kube-state-metrics,
-blackbox-exporter and Grafana as plain manifests, ~280 MB.
-
-- Grafana: **http://grafana.localhost:8092**. Anyone can view; to edit, log in as
-  `admin` with `GRAFANA_ADMIN_PASSWORD` from `.env` (added at random the first time).
-- The *NurseConnect* dashboard shows the health checks of every service, memory
-  and CPU per pod, memory as a share of each limit, the node's free memory,
-  restarts and firing alerts. It is provisioned from Git
-  ([`grafana/nurseconnect.json`](deploy/k8s/monitoring/grafana/nurseconnect.json)).
-- Alerts ([`rules.yaml`](deploy/k8s/monitoring/prometheus/rules/rules.yaml)):
-  a service down, a data store down, crash loops, OOM kills, memory near a limit,
-  image pulls failing, stuck rollouts, and the node low on memory.
-- Monitoring pods have the lowest priority: when the VM is under 300 MB free, the
-  kubelet evicts them before the app (see `kind-config.yaml`).
+| `.\scripts\public-up.ps1` / `public-down.ps1` | Publish the API on the internet through Tailscale Funnel, or stop publishing |
+| `.\scripts\load-test.ps1` | k6 load test that checks the autoscalers scale up and back down |
 
 **GitOps with Argo CD.** `-GitOps` installs Argo CD from
 [`deploy/argocd/install`](deploy/argocd/install) in **core mode**: only the
@@ -285,6 +270,70 @@ From then on Git is the source of truth:
 - Status: `kubectl -n argocd get application nurseconnect`.
 - `overlays/local` (images built on this machine with `k8s-up.ps1 -Build`) remains
   for working without Argo CD and CI.
+
+**Public access (frontend hosted, backend on this laptop).** Anyone can use the
+app while this laptop runs the cluster:
+
+```
+Visitor -> https://<site>.pages.dev                      static React app (Cloudflare Pages)
+        -> https://<this-pc>.<tailnet>.ts.net  --Funnel-->  127.0.0.1:5000 -> gateway -> services
+```
+
+- **Frontend: Cloudflare Pages**, built from this repo on every push to `main`.
+  Project settings (the lockfile is the workspace's, at the repo root): root
+  directory empty (repo root), build command
+  `npm ci --workspace=frontend --include-workspace-root && npm run build --workspace=frontend`,
+  output directory `Frontend/dist`, build watch paths `Frontend/*`, variables `NODE_VERSION=22`,
+  `VITE_BASE_URL=https://<this-pc>.<tailnet>.ts.net` and
+  `VITE_STRIPE_PUBLISHABLE_KEY=pk_test_...`. Pages serves `index.html` for
+  unknown paths, so deep links work with the app's `BrowserRouter`. Everything in
+  `VITE_*` ends up in public JavaScript: never put a secret there.
+- **Backend: Tailscale Funnel** gives this PC a fixed HTTPS address that streams
+  Server-Sent Events (realtime) and needs no router port. One-time setup: install
+  Tailscale, log in, and approve Funnel the first time `public-up.ps1` asks.
+- Put the site's address in `.env` as `PUBLIC_WEB_URL=https://<site>.pages.dev`
+  and run `k8s-up.ps1`: it adds that origin to `CORS_ORIGINS` and points Stripe's
+  return URLs at it (through the `nurseconnect-secrets` Secret, which overrides
+  the localhost values in `config.yaml`).
+- Daily use: `k8s-up.ps1` -> `public-up.ps1` -> share the site link ->
+  `public-down.ps1` (or `k8s-stop.ps1`, which also turns Funnel off). With the
+  backend off, the site still loads but its API calls fail.
+
+**Security of public access.**
+
+- Exposed: only the gateway. Not exposed: Mongo, RabbitMQ, Redis, the object
+  store, the services, `/internal/*` routes (the gateway answers 404) and the
+  laptop's ports (kind listens on 127.0.0.1 only; Funnel connects outwards, so no
+  inbound port is opened and visitors never see your home IP).
+- The gateway uses the visitor's real address (trusting only the local hops that
+  add `X-Forwarded-For`) and limits each address to 20 requests/s (bursts of 40)
+  and 5 realtime streams, with a 30 MB body limit. The services' own rate limits
+  (login, OTP, API) apply per visitor behind it.
+- `public-up.ps1` refuses to publish unless `NODE_ENV=production` (rate limits
+  on), `JWT_SECRET` has at least 32 characters, and the gateway and identity
+  answer. It warns about a live Stripe key or a missing `PUBLIC_WEB_URL`.
+- Your part: test data only (no real nurses' documents), Stripe test mode, 2FA on
+  your GitHub, Cloudflare and Tailscale accounts, Windows device encryption, a
+  strong `ADMIN_PASSWORD`, Dependabot alerts on, and Funnel only while you demo.
+
+**Autoscaling and load test.** The gateway, identity and jobs scale between 1 and
+3 pods on CPU (60% of each pod's request) with HorizontalPodAutoscalers
+([`autoscaling.yaml`](deploy/k8s/base/apps/autoscaling.yaml)); the other services
+stay at one pod to fit the Docker VM. `k8s-up.ps1` installs metrics-server
+([`deploy/k8s/addons/metrics-server`](deploy/k8s/addons/metrics-server)), which
+the autoscalers and `kubectl top` need.
+
+- Those three Deployments have no `replicas:` in Git and the Argo CD Application
+  ignores their `/spec/replicas`, so Argo CD never undoes what an autoscaler decided.
+- `.\scripts\load-test.ps1` runs [`tests/load/autoscale.js`](tests/load/autoscale.js)
+  with k6 (`winget install k6`; a test nurse account in `.env` as `K6_EMAIL` and
+  `K6_PASSWORD`): 5 minutes, up to 30 users logging in, listing jobs and reading
+  their profile. It records the autoscalers every 10 s, waits for scale-down, and
+  reports each one's highest pod count, whether it returned to 1, pod restarts
+  and OOM kills, and k6's thresholds (under 1% errors, p95 under 2 s).
+- Watch it live in Argo CD (`.\scripts\argocd-ui.ps1`): pods appear and disappear
+  under each ReplicaSet, and each HorizontalPodAutoscaler shows its current CPU in
+  its live manifest. In a terminal: `kubectl -n nurseconnect get hpa -w`.
 
 The browser uses the same URLs as with compose: web on http://localhost:5173, the
 gateway on http://localhost:5000 (published on 127.0.0.1 only, see

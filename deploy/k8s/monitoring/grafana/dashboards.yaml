@@ -1,9 +1,0 @@
-# Load dashboards from files: the JSON in Git is the source of truth.
-apiVersion: 1
-providers:
-  - name: nurseconnect
-    type: file
-    disableDeletion: true
-    allowUiUpdates: false
-    options:
-      path: /etc/grafana/dashboards

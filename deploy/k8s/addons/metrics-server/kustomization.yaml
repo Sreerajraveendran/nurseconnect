@@ -1,0 +1,23 @@
+# metrics-server: CPU and memory of every pod, read from the kubelet. The
+# autoscalers (deploy/k8s/base/apps/autoscaling.yaml) and `kubectl top` need it;
+# kind does not ship it. Installed by scripts/k8s-up.ps1 (it lives in
+# kube-system, which the nurseconnect Argo CD project does not cover).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - https://github.com/kubernetes-sigs/metrics-server/releases/download/v0.8.1/components.yaml
+
+patches:
+  - target: { kind: Deployment, name: metrics-server, namespace: kube-system }
+    patch: |-
+      # kind's kubelet serves a self-signed certificate.
+      - op: add
+        path: /spec/template/spec/containers/0/args/-
+        value: --kubelet-insecure-tls
+      # One small node: it needs ~25 MB, not the 200 MB it asks for by default.
+      - op: replace
+        path: /spec/template/spec/containers/0/resources
+        value:
+          requests: { cpu: 20m, memory: 40Mi }
+          limits: { memory: 100Mi }
