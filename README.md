@@ -238,6 +238,7 @@ curl.exe -Lo .tools\kind.exe https://kind.sigs.k8s.io/dl/v0.29.0/kind-windows-am
 | `.\scripts\k8s-restore.ps1 -BackupDir <folder>` | Load backups into Mongo and the object store: compose-era dumps, or raw volume copies of an earlier cluster |
 | `.\scripts\k8s-down.ps1` | Delete the cluster **and all its data** (asks first) |
 | `.\scripts\k8s-up.ps1 -GitOps` | Install Argo CD and let it deploy `deploy/k8s/overlays/gitops` from GitHub (`main`) |
+| `.\scripts\public-up.ps1` / `public-down.ps1` | Publish the API on the internet through Tailscale Funnel, or stop publishing |
 
 **GitOps with Argo CD.** `-GitOps` installs Argo CD from
 [`deploy/argocd/install`](deploy/argocd/install) in **core mode**: only the
@@ -268,6 +269,51 @@ From then on Git is the source of truth:
 - Status: `kubectl -n argocd get application nurseconnect`.
 - `overlays/local` (images built on this machine with `k8s-up.ps1 -Build`) remains
   for working without Argo CD and CI.
+
+**Public access (frontend hosted, backend on this laptop).** Anyone can use the
+app while this laptop runs the cluster:
+
+```
+Visitor -> https://<site>.pages.dev                      static React app (Cloudflare Pages)
+        -> https://<this-pc>.<tailnet>.ts.net  --Funnel-->  127.0.0.1:5000 -> gateway -> services
+```
+
+- **Frontend: Cloudflare Pages**, built from this repo on every push to `main`.
+  Project settings (the lockfile is the workspace's, at the repo root): root
+  directory empty (repo root), build command
+  `npm ci --workspace=frontend --include-workspace-root && npm run build --workspace=frontend`,
+  output directory `Frontend/dist`, build watch paths `Frontend/*`, variables `NODE_VERSION=22`,
+  `VITE_BASE_URL=https://<this-pc>.<tailnet>.ts.net` and
+  `VITE_STRIPE_PUBLISHABLE_KEY=pk_test_...`. Pages serves `index.html` for
+  unknown paths, so deep links work with the app's `BrowserRouter`. Everything in
+  `VITE_*` ends up in public JavaScript: never put a secret there.
+- **Backend: Tailscale Funnel** gives this PC a fixed HTTPS address that streams
+  Server-Sent Events (realtime) and needs no router port. One-time setup: install
+  Tailscale, log in, and approve Funnel the first time `public-up.ps1` asks.
+- Put the site's address in `.env` as `PUBLIC_WEB_URL=https://<site>.pages.dev`
+  and run `k8s-up.ps1`: it adds that origin to `CORS_ORIGINS` and points Stripe's
+  return URLs at it (through the `nurseconnect-secrets` Secret, which overrides
+  the localhost values in `config.yaml`).
+- Daily use: `k8s-up.ps1` -> `public-up.ps1` -> share the site link ->
+  `public-down.ps1` (or `k8s-stop.ps1`, which also turns Funnel off). With the
+  backend off, the site still loads but its API calls fail.
+
+**Security of public access.**
+
+- Exposed: only the gateway. Not exposed: Mongo, RabbitMQ, Redis, the object
+  store, the services, `/internal/*` routes (the gateway answers 404) and the
+  laptop's ports (kind listens on 127.0.0.1 only; Funnel connects outwards, so no
+  inbound port is opened and visitors never see your home IP).
+- The gateway uses the visitor's real address (trusting only the local hops that
+  add `X-Forwarded-For`) and limits each address to 20 requests/s (bursts of 40)
+  and 5 realtime streams, with a 30 MB body limit. The services' own rate limits
+  (login, OTP, API) apply per visitor behind it.
+- `public-up.ps1` refuses to publish unless `NODE_ENV=production` (rate limits
+  on), `JWT_SECRET` has at least 32 characters, and the gateway and identity
+  answer. It warns about a live Stripe key or a missing `PUBLIC_WEB_URL`.
+- Your part: test data only (no real nurses' documents), Stripe test mode, 2FA on
+  your GitHub, Cloudflare and Tailscale accounts, Windows device encryption, a
+  strong `ADMIN_PASSWORD`, Dependabot alerts on, and Funnel only while you demo.
 
 The browser uses the same URLs as with compose: web on http://localhost:5173, the
 gateway on http://localhost:5000 (published on 127.0.0.1 only, see
