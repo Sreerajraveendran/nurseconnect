@@ -275,23 +275,27 @@ From then on Git is the source of truth:
 app while this laptop runs the cluster:
 
 ```
-Visitor -> https://<site>.pages.dev                      static React app (Cloudflare Pages)
+Visitor -> https://nurseconnect.<account>.workers.dev    static React app (Cloudflare Workers)
         -> https://<this-pc>.<tailnet>.ts.net  --Funnel-->  127.0.0.1:5000 -> gateway -> services
 ```
 
-- **Frontend: Cloudflare Pages**, built from this repo on every push to `main`.
-  Project settings (the lockfile is the workspace's, at the repo root): root
-  directory empty (repo root), build command
+- **Frontend: a Cloudflare Worker serving static files**, built from this repo on
+  every push to `main` (dashboard: Workers & Pages -> Create -> Continue with
+  GitHub). Settings (the lockfile is the workspace's, at the repo root): project
+  name `nurseconnect` (must match `name` in `wrangler.jsonc`), root directory
+  empty, build command
   `npm ci --workspace=frontend --include-workspace-root && npm run build --workspace=frontend`,
-  output directory `Frontend/dist`, build watch paths `Frontend/*`, variables `NODE_VERSION=22`,
-  `VITE_BASE_URL=https://<this-pc>.<tailnet>.ts.net` and
-  `VITE_STRIPE_PUBLISHABLE_KEY=pk_test_...`. Pages serves `index.html` for
-  unknown paths, so deep links work with the app's `BrowserRouter`. Everything in
-  `VITE_*` ends up in public JavaScript: never put a secret there.
+  deploy command `npx wrangler deploy`, build watch paths `Frontend/*`, and
+  **build** variables (Settings -> Build -> Variables and secrets, not the
+  runtime ones) `NODE_VERSION=22`, `VITE_BASE_URL=https://<this-pc>.<tailnet>.ts.net`
+  and `VITE_STRIPE_PUBLISHABLE_KEY=pk_test_...`. `wrangler.jsonc` publishes
+  `Frontend/dist` and answers unknown paths with `index.html`, so deep links work
+  with the app's `BrowserRouter`. Everything in `VITE_*` ends up in public
+  JavaScript: never put a secret there.
 - **Backend: Tailscale Funnel** gives this PC a fixed HTTPS address that streams
   Server-Sent Events (realtime) and needs no router port. One-time setup: install
   Tailscale, log in, and approve Funnel the first time `public-up.ps1` asks.
-- Put the site's address in `.env` as `PUBLIC_WEB_URL=https://<site>.pages.dev`
+- Put the site's address in `.env` as `PUBLIC_WEB_URL=https://nurseconnect.<account>.workers.dev`
   and run `k8s-up.ps1`: it adds that origin to `CORS_ORIGINS` and points Stripe's
   return URLs at it (through the `nurseconnect-secrets` Secret, which overrides
   the localhost values in `config.yaml`).

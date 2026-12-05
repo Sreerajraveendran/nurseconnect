@@ -6,7 +6,7 @@
   at a fixed address, https://<this-pc>.<tailnet>.ts.net, with HTTPS. Nothing
   else on this laptop is reachable: Mongo, RabbitMQ, Redis, the object store
   and the services stay inside the cluster, and no router port is opened.
-  The frontend is hosted separately (Cloudflare Pages) and calls this address.
+  The frontend is hosted separately (a Cloudflare Worker) and calls this address.
 
   Before publishing it checks that the cluster is safe to expose:
     - the services run with NODE_ENV=production (their rate limits are on)
@@ -79,7 +79,7 @@ if ($nodeEnv -ne "production") {
 $publicWeb = "$($e['PUBLIC_WEB_URL'])".TrimEnd("/")
 if (-not $publicWeb) {
     Write-Warning ("PUBLIC_WEB_URL is not set in .env: the API will refuse the hosted frontend (CORS). " +
-        "Add PUBLIC_WEB_URL=https://<your-site>.pages.dev to .env and run .\scripts\k8s-up.ps1.")
+        "Add PUBLIC_WEB_URL=https://nurseconnect.<account>.workers.dev to .env and run .\scripts\k8s-up.ps1.")
 } else {
     $b64 = kubectl --context $context -n $ns get secret nurseconnect-secrets -o "jsonpath={.data.CORS_ORIGINS}" 2>$null
     $cors = if ($b64) { [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($b64)) } else { "" }
@@ -104,5 +104,5 @@ if ($LASTEXITCODE -ne 0) { throw "tailscale funnel failed ($LASTEXITCODE)." }
 Write-Host ""
 Write-Host "Public API: $publicApi   (health: $publicApi/gateway/healthz)" -ForegroundColor Green
 if ($publicWeb) { Write-Host "Website:    $publicWeb" -ForegroundColor Green }
-Write-Host "The hosted frontend must be built with VITE_BASE_URL=$publicApi (Cloudflare Pages > Settings > Variables)."
+Write-Host "The hosted frontend must be built with VITE_BASE_URL=$publicApi (Cloudflare: the Worker > Settings > Build > Variables and secrets)."
 Write-Host "Stop publishing: .\scripts\public-down.ps1" -ForegroundColor Yellow

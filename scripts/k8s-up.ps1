@@ -152,13 +152,13 @@ function Sync-Secrets {
     $s["RABBITMQ_URL"] = "amqp://${rabbitUser}:$([uri]::EscapeDataString($rabbitPass))@rabbitmq.$ns.svc.cluster.local:5672"
 
     # Public frontend (scripts/public-up.ps1): the site's address, e.g.
-    # https://nurseconnect.pages.dev. The API must accept it (CORS) and Stripe
+    # https://nurseconnect.<account>.workers.dev. The API must accept it (CORS) and Stripe
     # must send nurses back to it. Being in the Secret, these override the
     # localhost values of nurseconnect-config (envFrom: the later source wins).
     $publicWeb = "$($e['PUBLIC_WEB_URL'])".TrimEnd("/")
     if ($publicWeb) {
         if ($publicWeb -notmatch '^https://[^/\s]+$') {
-            throw "PUBLIC_WEB_URL in .env must be the site's https address only, e.g. https://nurseconnect.pages.dev"
+            throw "PUBLIC_WEB_URL in .env must be the site's https address only, e.g. https://nurseconnect.<account>.workers.dev"
         }
         $s["CORS_ORIGINS"] = "http://localhost:5173,$publicWeb"
         $s["STRIPE_ONBOARDING_RETURN_URL"] = "$publicWeb/nursepay"
