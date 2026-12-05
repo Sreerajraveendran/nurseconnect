@@ -239,6 +239,7 @@ curl.exe -Lo .tools\kind.exe https://kind.sigs.k8s.io/dl/v0.29.0/kind-windows-am
 | `.\scripts\k8s-down.ps1` | Delete the cluster **and all its data** (asks first) |
 | `.\scripts\k8s-up.ps1 -GitOps` | Install Argo CD and let it deploy `deploy/k8s/overlays/gitops` from GitHub (`main`) |
 | `.\scripts\public-up.ps1` / `public-down.ps1` | Publish the API on the internet through Tailscale Funnel, or stop publishing |
+| `.\scripts\load-test.ps1` | k6 load test that checks the autoscalers scale up and back down |
 
 **GitOps with Argo CD.** `-GitOps` installs Argo CD from
 [`deploy/argocd/install`](deploy/argocd/install) in **core mode**: only the
@@ -314,6 +315,25 @@ Visitor -> https://<site>.pages.dev                      static React app (Cloud
 - Your part: test data only (no real nurses' documents), Stripe test mode, 2FA on
   your GitHub, Cloudflare and Tailscale accounts, Windows device encryption, a
   strong `ADMIN_PASSWORD`, Dependabot alerts on, and Funnel only while you demo.
+
+**Autoscaling and load test.** The gateway, identity and jobs scale between 1 and
+3 pods on CPU (60% of each pod's request) with HorizontalPodAutoscalers
+([`autoscaling.yaml`](deploy/k8s/base/apps/autoscaling.yaml)); the other services
+stay at one pod to fit the Docker VM. `k8s-up.ps1` installs metrics-server
+([`deploy/k8s/addons/metrics-server`](deploy/k8s/addons/metrics-server)), which
+the autoscalers and `kubectl top` need.
+
+- Those three Deployments have no `replicas:` in Git and the Argo CD Application
+  ignores their `/spec/replicas`, so Argo CD never undoes what an autoscaler decided.
+- `.\scripts\load-test.ps1` runs [`tests/load/autoscale.js`](tests/load/autoscale.js)
+  with k6 (`winget install k6`; a test nurse account in `.env` as `K6_EMAIL` and
+  `K6_PASSWORD`): 5 minutes, up to 30 users logging in, listing jobs and reading
+  their profile. It records the autoscalers every 10 s, waits for scale-down, and
+  reports each one's highest pod count, whether it returned to 1, pod restarts
+  and OOM kills, and k6's thresholds (under 1% errors, p95 under 2 s).
+- Watch it live in Argo CD (`.\scripts\argocd-ui.ps1`): pods appear and disappear
+  under each ReplicaSet, and each HorizontalPodAutoscaler shows its current CPU in
+  its live manifest. In a terminal: `kubectl -n nurseconnect get hpa -w`.
 
 The browser uses the same URLs as with compose: web on http://localhost:5173, the
 gateway on http://localhost:5000 (published on 127.0.0.1 only, see

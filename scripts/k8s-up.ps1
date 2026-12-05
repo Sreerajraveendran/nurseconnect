@@ -255,6 +255,16 @@ function Install-ArgoCD {
     Kc -n argocd rollout status statefulset/argocd-application-controller --timeout=300s; Check
 }
 
+# metrics-server (deploy/k8s/addons/metrics-server): the autoscalers need it.
+function Install-MetricsServer {
+    Step "Installing metrics-server (pod CPU/memory for the autoscalers)"
+    $rendered = Kc kustomize (Join-Path $root "deploy\k8s\addons\metrics-server") | Out-String
+    if ($LASTEXITCODE -ne 0 -or -not $rendered) { throw "could not render deploy/k8s/addons/metrics-server" }
+    Import-Images @([regex]::Matches($rendered, '(?m)^\s+image:\s*(\S+)') | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)
+    $rendered | kubectl --context $context apply -f - | Out-Null; Check
+    Kc -n kube-system rollout status deployment/metrics-server --timeout=180s; Check
+}
+
 function Test-ImagesLoaded {
     $list = docker exec $node crictl images 2>$null | Out-String
     foreach ($img in ($services + "web")) {
@@ -350,6 +360,11 @@ if ($ciImages) {
     $reloaded = $true
 }
 
+# --------------------------------------------------------- metrics-server
+# Pod CPU/memory for the autoscalers and `kubectl top` (kind has none).
+Kc -n kube-system get deployment metrics-server *> $null
+if ($LASTEXITCODE -ne 0 -or $created) { Install-MetricsServer }
+
 # --------------------------------------------------------------- secrets
 Step "Creating Secrets from .env (kept out of Git)"
 Kc get namespace $ns *> $null
@@ -367,6 +382,10 @@ if ($GitOps) {
     # Argo CD owns the manifests: applying local files here would fight its
     # self-heal. Changes reach the cluster by merging them to main.
     Step "Deploy: managed by Argo CD (from GitHub main); local manifests are not applied"
+    # The Application and its project are not synced from Git by Argo CD
+    # itself: keep their settings (e.g. ignoreDifferences) current.
+    Kc apply -f (Join-Path $root "deploy\argocd\project.yaml") | Out-Null; Check
+    Kc apply -f (Join-Path $root "deploy\argocd\application.yaml") | Out-Null; Check
 } else {
     Step "Applying deploy/k8s/overlays/local"
     Kc apply -k $overlay | Out-Null; Check
