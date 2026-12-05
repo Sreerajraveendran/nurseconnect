@@ -87,19 +87,19 @@ spec:
             timeoutSeconds: 10
             failureThreshold: 30
 
+          # The startup probe above runs the full diagnostics once at start;
+          # after that an open AMQP port is enough. rabbitmq-diagnostics starts
+          # a whole Erlang VM (~50-80 MB) and every 20 s that added to memory
+          # spikes on a busy laptop.
           readinessProbe:
-            exec:
-              command:
-                - rabbitmq-diagnostics
-                - -q
-                - ping
+            tcpSocket:
+              port: amqp
             periodSeconds: 20
-            timeoutSeconds: 30
+            timeoutSeconds: 5
             failureThreshold: 3
 
-          # rabbitmq-diagnostics starts a whole Erlang VM; on a busy laptop it
-          # can take over 10 s, and a liveness failure restarts the broker.
-          # An open AMQP port is enough to say the process is alive.
+          # Same for liveness: on a busy laptop the diagnostics can take over
+          # 10 s, and a liveness failure restarts the broker.
           livenessProbe:
             tcpSocket:
               port: amqp

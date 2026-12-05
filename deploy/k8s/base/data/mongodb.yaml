@@ -86,13 +86,15 @@ spec:
             periodSeconds: 10
             failureThreshold: 30
 
+          # A port check, not `mongosh --eval ping`: mongosh is a whole Node.js
+          # program (~180 MB, 1-2 s of CPU) started every 10 s, and on a laptop
+          # short of memory those spikes made the node swap until probes,
+          # DNS and etcd timed out. During first-time setup the init scripts
+          # run on localhost only, so the port is not reachable until Mongo
+          # is really ready.
           readinessProbe:
-            exec:
-              command:
-                - mongosh
-                - --quiet
-                - --eval
-                - "db.adminCommand('ping').ok"
+            tcpSocket:
+              port: 27017
             initialDelaySeconds: 10
             timeoutSeconds: 5
             periodSeconds: 10
