@@ -238,23 +238,6 @@ curl.exe -Lo .tools\kind.exe https://kind.sigs.k8s.io/dl/v0.29.0/kind-windows-am
 | `.\scripts\k8s-restore.ps1 -BackupDir <folder>` | Load backups into Mongo and the object store: compose-era dumps, or raw volume copies of an earlier cluster |
 | `.\scripts\k8s-down.ps1` | Delete the cluster **and all its data** (asks first) |
 | `.\scripts\k8s-up.ps1 -GitOps` | Install Argo CD and let it deploy `deploy/k8s/overlays/gitops` from GitHub (`main`) |
-| `.\scripts\k8s-up.ps1 -Monitoring` / `-NoMonitoring` | Turn Prometheus and Grafana on (stays on) or off |
-
-**Monitoring.** `-Monitoring` has Argo CD deploy
-[`deploy/k8s/monitoring`](deploy/k8s/monitoring): Prometheus, kube-state-metrics,
-blackbox-exporter and Grafana as plain manifests, ~280 MB.
-
-- Grafana: **http://grafana.localhost:8092**. Anyone can view; to edit, log in as
-  `admin` with `GRAFANA_ADMIN_PASSWORD` from `.env` (added at random the first time).
-- The *NurseConnect* dashboard shows the health checks of every service, memory
-  and CPU per pod, memory as a share of each limit, the node's free memory,
-  restarts and firing alerts. It is provisioned from Git
-  ([`grafana/nurseconnect.json`](deploy/k8s/monitoring/grafana/nurseconnect.json)).
-- Alerts ([`rules.yaml`](deploy/k8s/monitoring/prometheus/rules/rules.yaml)):
-  a service down, a data store down, crash loops, OOM kills, memory near a limit,
-  image pulls failing, stuck rollouts, and the node low on memory.
-- Monitoring pods have the lowest priority: when the VM is under 300 MB free, the
-  kubelet evicts them before the app (see `kind-config.yaml`).
 
 **GitOps with Argo CD.** `-GitOps` installs Argo CD from
 [`deploy/argocd/install`](deploy/argocd/install) in **core mode**: only the

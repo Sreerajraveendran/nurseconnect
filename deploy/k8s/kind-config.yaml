@@ -7,8 +7,8 @@
 # VITE_BASE_URL, CORS_ORIGINS and the Stripe return URLs stay unchanged:
 #   http://localhost:5173  web      (Service web,     NodePort 30173)
 #   http://localhost:5000  gateway  (Service gateway, NodePort 30500)
-# and Grafana, when monitoring is on (k8s-up.ps1 -Monitoring):
-#   http://grafana.localhost:8092  (monitoring/grafana, NodePort 30092)
+# For public access, scripts/public-up.ps1 publishes only the gateway (5000)
+# through Tailscale Funnel; nothing here listens on the LAN.
 # Argo CD's UI is not in the cluster: scripts/argocd-ui.ps1 runs it on Windows
 # at http://argocd.localhost:8091, so that port is deliberately not mapped here.
 # Published on 127.0.0.1 only, not on the LAN. Port mappings and the kubelet
@@ -21,8 +21,7 @@ nodes:
     kubeadmConfigPatches:
       # Evict a pod when the VM has less than 300 MB free, instead of letting
       # it swap until everything (even the API server) stops answering, which
-      # is what happened before. Pods of the PriorityClass
-      # "nurseconnect-monitoring" go first. The disk thresholds stay at kind's
+      # is what happened before. The disk thresholds stay at kind's
       # 0% (off): a laptop's disk is often fuller than the defaults allow.
       - |
         kind: KubeletConfiguration
@@ -38,9 +37,5 @@ nodes:
         protocol: TCP
       - containerPort: 30173
         hostPort: 5173
-        listenAddress: "127.0.0.1"
-        protocol: TCP
-      - containerPort: 30092
-        hostPort: 8092
         listenAddress: "127.0.0.1"
         protocol: TCP

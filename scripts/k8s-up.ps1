@@ -20,15 +20,8 @@
   from GitHub main, with the images GitHub Actions builds and pushes to GHCR.
   Once Argo CD manages the app, later runs without -GitOps leave deploying to it
   and do not build local images.
-.PARAMETER Monitoring
-  Turn on Prometheus and Grafana (deploy/k8s/monitoring, deployed by Argo CD from
-  GitHub main; needs -GitOps once before). Grafana: http://grafana.localhost:8092.
-  Stays on across later runs until -NoMonitoring.
-.PARAMETER NoMonitoring
-  Turn monitoring off and remove it (~280 MB back for the app).
 #>
-param([switch]$Build, [switch]$GitOps, [switch]$Monitoring, [switch]$NoMonitoring)
-if ($Monitoring -and $NoMonitoring) { throw "Use either -Monitoring or -NoMonitoring, not both." }
+param([switch]$Build, [switch]$GitOps)
 
 # docker/kind write progress to stderr, which Windows PowerShell 5.1 turns into
 # terminating errors under "Stop". Failures are caught by exit code (Check).
@@ -248,24 +241,6 @@ function Install-ArgoCD {
     Kc -n argocd rollout status statefulset/argocd-application-controller --timeout=300s; Check
 }
 
-# Grafana's admin password, kept out of Git like the app's secrets: from
-# GRAFANA_ADMIN_PASSWORD in .env, added there (random) the first time.
-function Sync-GrafanaSecret {
-    $envFile = Join-Path $root ".env"
-    $pw = (Read-DotEnv $envFile)["GRAFANA_ADMIN_PASSWORD"]
-    if (-not $pw) {
-        $pw = -join ((48..57) + (65..90) + (97..122) | Get-Random -Count 24 | ForEach-Object { [char]$_ })
-        # Start on a new line even if the file doesn't end with one.
-        $lead = if ((Get-Content -Raw $envFile) -match "\n$") { "" } else { "`n" }
-        [IO.File]::AppendAllText($envFile, "${lead}GRAFANA_ADMIN_PASSWORD=$pw`n", (New-Object Text.UTF8Encoding $false))
-        Write-Host "Added a random GRAFANA_ADMIN_PASSWORD to .env."
-    }
-    Kc get namespace monitoring *> $null
-    if ($LASTEXITCODE -ne 0) { Kc create namespace monitoring | Out-Null; Check }
-    Kc -n monitoring create secret generic grafana-admin --from-literal=password=$pw --dry-run=client -o yaml |
-        kubectl --context $context apply -f - | Out-Null; Check
-}
-
 function Test-ImagesLoaded {
     $list = docker exec $node crictl images 2>$null | Out-String
     foreach ($img in ($services + "web")) {
@@ -383,29 +358,17 @@ if ($GitOps) {
     Kc apply -k $overlay | Out-Null; Check
 }
 
-# ------------------------------------------------------------ monitoring
+# ------------------------------------------- removed: Prometheus and Grafana
+# Monitoring was taken out of the project. A cluster that still has it gets it
+# removed once: the Application's finalizer deletes everything it deployed.
 Kc -n argocd get application nurseconnect-monitoring *> $null
-$monitoringOn = ($LASTEXITCODE -eq 0)
-if ($NoMonitoring -and $monitoringOn) {
-    Step "Turning monitoring off"
-    # The Application's finalizer deletes everything it deployed.
-    Kc -n argocd delete application nurseconnect-monitoring --wait=true --timeout=180s | Out-Null; Check
-    $monitoringOn = $false
-} elseif ($Monitoring) {
-    Kc -n argocd get application nurseconnect *> $null
-    if ($LASTEXITCODE -ne 0) { throw "Monitoring is deployed by Argo CD: run with -GitOps first (or together)." }
-    Step "Turning monitoring on (Prometheus, Grafana; deploy/k8s/monitoring from GitHub main)"
-    Sync-GrafanaSecret
-    $rendered = Kc kustomize (Join-Path $root "deploy\k8s\monitoring") | Out-String
-    if ($LASTEXITCODE -ne 0) { throw "could not render deploy/k8s/monitoring" }
-    Import-Images @([regex]::Matches($rendered, '(?m)^\s+image:\s*(\S+)') | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)
-    Kc apply -f (Join-Path $root "deploy\argocd\monitoring-project.yaml") | Out-Null; Check
-    Kc apply -f (Join-Path $root "deploy\argocd\monitoring-app.yaml") | Out-Null; Check
-    Kc -n argocd wait application/nurseconnect-monitoring --for=jsonpath='{.status.sync.status}'=Synced --timeout=600s; Check
-    $monitoringOn = $true
-} elseif ($monitoringOn) {
-    Sync-GrafanaSecret
+if ($LASTEXITCODE -eq 0) {
+    Step "Removing the old monitoring stack (Prometheus, Grafana)"
+    Kc -n argocd delete application nurseconnect-monitoring --wait=true --timeout=180s | Out-Null
 }
+Kc -n argocd delete appproject monitoring --ignore-not-found *> $null
+Kc delete namespace monitoring --ignore-not-found --wait=false *> $null
+Kc delete priorityclass nurseconnect-monitoring --ignore-not-found *> $null
 
 if (($reloaded -and -not $created) -or $secretsChanged) {
     # Same "local" tag with new content, or new env values: restart to pick them up.
@@ -420,11 +383,6 @@ foreach ($st in "mongo", "rabbitmq", "objectstore") {
 foreach ($d in @("redis") + $services + "gateway", "web") {
     Kc -n $ns rollout status deployment/$d --timeout=300s; Check
 }
-if ($monitoringOn) {
-    foreach ($d in "prometheus", "kube-state-metrics", "blackbox-exporter", "grafana") {
-        Kc -n monitoring rollout status deployment/$d --timeout=600s; Check
-    }
-}
 
 Step "Ready"
 Kc -n $ns get pods
@@ -433,7 +391,4 @@ Write-Host "Gateway: http://localhost:5000/gateway/healthz" -ForegroundColor Gre
 Write-Host "Pause:   .\scripts\k8s-stop.ps1   (keeps all data; this script resumes it)" -ForegroundColor Green
 if ($GitOps -or $argoManaged) {
     Write-Host "Argo CD: kubectl -n argocd get applications   (UI on demand: .\scripts\argocd-ui.ps1 -> http://argocd.localhost:8091)" -ForegroundColor Green
-}
-if ($monitoringOn) {
-    Write-Host "Grafana: http://grafana.localhost:8092   (view without login; admin password: GRAFANA_ADMIN_PASSWORD in .env)" -ForegroundColor Green
 }
