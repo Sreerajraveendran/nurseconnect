@@ -1,0 +1,13 @@
+// Cloudflare Workers: serves the built React app (Frontend/dist) as static files.
+// Used by the Cloudflare project's deploy command `npx wrangler deploy`; without
+// this file Wrangler sees the npm workspace at the repo root and refuses to guess
+// which app to publish. "name" must match the Worker's name in the dashboard.
+{
+  "name": "nurseconnect",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./Frontend/dist",
+    // The app uses BrowserRouter: unknown paths such as /nursepay get index.html.
+    "not_found_handling": "single-page-application"
+  }
+}
