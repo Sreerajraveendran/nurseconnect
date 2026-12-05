@@ -57,7 +57,7 @@ const RecruiterRegistration = () => {
         isVerified,
         loading: emailLoading,
         error: emailError,
-        reset: resetEmailState,
+        clearError: clearEmailError,
     } = useEmailVerification();
     const handleChange = (e) => {
         setFormData((prev) => ({ ...prev, [e.target.name]: e.target.value }));
@@ -105,7 +105,23 @@ const RecruiterRegistration = () => {
         setIsOtpStep(true);
 
         // ✅ Then send OTP
-        await sendCode(email);
+        const sent = await sendCode(email);
+        if (sent?.success) setResendCooldown(30);
+        else toast.error(sent?.message || "Could not send the code. Try again.");
+    };
+
+    // Sends a fresh code only. Each new code replaces the previous one, so the
+    // input is cleared and Resend is held for 30 s.
+    const handleResendOtp = async () => {
+        if (resendCooldown > 0 || emailLoading) return;
+        const sent = await sendCode(emailState || formData.email);
+        if (sent?.success) {
+            setOtp("");
+            setResendCooldown(30);
+            toast.success("A new code was sent. Use the newest email.");
+        } else {
+            toast.error(sent?.message || "Could not send the code. Try again.");
+        }
     };
 
     const handleVerifyOtp = async () => {
@@ -320,7 +336,7 @@ const RecruiterRegistration = () => {
                                     value={otp}
                                     onChange={(e) => {
                                         setOtp(e.target.value);
-                                        if (emailError) resetEmailState(); // Clear error on input change
+                                        if (emailError) clearEmailError(); // Clear error on input change
                                     }}
                                     className="w-full px-4 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
                                 />
@@ -329,10 +345,14 @@ const RecruiterRegistration = () => {
                                         {emailError}
                                     </p>
                                 )}
+                                {/* type="button": a plain <button> in a form is a submit
+                                    button, so Enter in the OTP box "clicked" Resend and
+                                    replaced the code while it was being verified. */}
                                 <button
-                                    disabled={resendCooldown > 0}
-                                    onClick={handleSubmit}
-                                    className="text-sm text-blue-600 mt-2"
+                                    type="button"
+                                    disabled={resendCooldown > 0 || emailLoading}
+                                    onClick={handleResendOtp}
+                                    className="text-sm text-blue-600 mt-2 disabled:text-gray-400"
                                 >
                                     {resendCooldown > 0 ? `Resend OTP in ${resendCooldown}s` : "Resend OTP"}
                                 </button>
@@ -342,7 +362,8 @@ const RecruiterRegistration = () => {
 
                         <button
                             type="submit"
-                            className="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 px-4 rounded-md transition duration-200"
+                            disabled={emailLoading}
+                            className="w-full disabled:opacity-60 bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 px-4 rounded-md transition duration-200"
                         >
                             {isOtpStep ? "Verify OTP & Register" : "Send OTP"}
                         </button>

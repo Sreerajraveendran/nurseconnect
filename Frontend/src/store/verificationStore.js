@@ -27,6 +27,10 @@ export const useEmailVerification = create((set) => ({
 
   setEmail: (email) => set({ email }),
 
+  // Clears only the message: reset() would also forget the email the code
+  // was sent to, and the next verify would go out with an empty email.
+  clearError: () => set({ error: null }),
+
   sendCode: async (email) => {
     set({ loading: true, error: null });
     try {
